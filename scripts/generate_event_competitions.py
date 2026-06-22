@@ -29,7 +29,7 @@ def gen_enums():
         body = ",\n    ".join(values)
         write(
             JAVA / "domain/enumeration" / f"{name}.java",
-            f"""package com.nextjstemplate.domain.enumeration;
+            f"""package com.eventsitemanager.domain.enumeration;
 
 /**
  * The {name} enumeration.
