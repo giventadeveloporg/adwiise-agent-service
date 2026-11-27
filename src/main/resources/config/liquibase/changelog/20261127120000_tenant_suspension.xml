@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Platform super admin suspension of a public website and/or admin and retail dashboards.
+        Not a new table: four columns on tenant_settings (one tenant ID) and on tenant_organization
+        (every tenant ID it owns). Same SQL as adwiise-agent-database-repo
+        SQLS/Current_Sqls/20261127_tenant_suspension.sql.
+    -->
+    <changeSet id="20261127120000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_settings"/>
+            <not>
+                <columnExists tableName="tenant_settings" columnName="website_suspended"/>
+            </not>
+        </preConditions>
+        <sql><![CDATA[
+            ALTER TABLE public.tenant_settings
+                ADD COLUMN IF NOT EXISTS website_suspended boolean DEFAULT false NOT NULL,
+                ADD COLUMN IF NOT EXISTS dashboard_suspended boolean DEFAULT false NOT NULL,
+                ADD COLUMN IF NOT EXISTS suspension_reason character varying(500),
+                ADD COLUMN IF NOT EXISTS suspended_at timestamp without time zone;
+
+            COMMENT ON COLUMN public.tenant_settings.website_suspended IS 'Platform super admin turned off this tenant ID''s public website (for example after missed payments). Visitors see a temporarily unavailable page.';
+            COMMENT ON COLUMN public.tenant_settings.dashboard_suspended IS 'Platform super admin turned off admin and retail dashboard access for this tenant ID. Platform super admins are never blocked.';
+            COMMENT ON COLUMN public.tenant_settings.suspension_reason IS 'Internal note for platform super admins on why this tenant ID is suspended. Never shown to visitors or tenant admins.';
+            COMMENT ON COLUMN public.tenant_settings.suspended_at IS 'When the current suspension started. Empty when not suspended.';
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="20261127120000-2" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_organization"/>
+            <not>
+                <columnExists tableName="tenant_organization" columnName="website_suspended"/>
+            </not>
+        </preConditions>
+        <sql><![CDATA[
+            ALTER TABLE public.tenant_organization
+                ADD COLUMN IF NOT EXISTS website_suspended boolean DEFAULT false NOT NULL,
+                ADD COLUMN IF NOT EXISTS dashboard_suspended boolean DEFAULT false NOT NULL,
+                ADD COLUMN IF NOT EXISTS suspension_reason character varying(500),
+                ADD COLUMN IF NOT EXISTS suspended_at timestamp without time zone;
+
+            COMMENT ON COLUMN public.tenant_organization.website_suspended IS 'Platform super admin turned off the public websites of every tenant ID this organization owns. Individual tenant IDs can also be suspended on tenant_settings.';
+            COMMENT ON COLUMN public.tenant_organization.dashboard_suspended IS 'Platform super admin turned off dashboard access for every tenant ID this organization owns.';
+            COMMENT ON COLUMN public.tenant_organization.suspension_reason IS 'Internal note for platform super admins on why this organization is suspended.';
+            COMMENT ON COLUMN public.tenant_organization.suspended_at IS 'When the current organization-wide suspension started. Empty when not suspended.';
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

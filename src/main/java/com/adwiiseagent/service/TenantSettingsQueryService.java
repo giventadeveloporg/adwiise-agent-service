@@ -151,6 +151,12 @@ public class TenantSettingsQueryService extends QueryService<TenantSettings> {
             if (criteria.getCustomJs() != null) {
                 specification = specification.and(buildStringSpecification(criteria.getCustomJs(), TenantSettings_.customJs));
             }
+            if (criteria.getWebsiteSuspended() != null) {
+                specification = specification.and(buildSpecification(criteria.getWebsiteSuspended(), TenantSettings_.websiteSuspended));
+            }
+            if (criteria.getDashboardSuspended() != null) {
+                specification = specification.and(buildSpecification(criteria.getDashboardSuspended(), TenantSettings_.dashboardSuspended));
+            }
             if (criteria.getShowEventsSectionInHomePage() != null) {
                 specification =
                     specification.and(

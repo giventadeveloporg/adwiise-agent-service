@@ -53,6 +53,10 @@ public class TenantOrganizationCriteria implements Serializable, Criteria {
 
     private BooleanFilter isActive;
 
+    private BooleanFilter websiteSuspended;
+
+    private BooleanFilter dashboardSuspended;
+
     private ZonedDateTimeFilter createdAt;
 
     private ZonedDateTimeFilter updatedAt;
@@ -84,6 +88,8 @@ public class TenantOrganizationCriteria implements Serializable, Criteria {
         this.monthlyFeeUsd = other.monthlyFeeUsd == null ? null : other.monthlyFeeUsd.copy();
         this.stripeCustomerId = other.stripeCustomerId == null ? null : other.stripeCustomerId.copy();
         this.isActive = other.isActive == null ? null : other.isActive.copy();
+        this.websiteSuspended = other.websiteSuspended == null ? null : other.websiteSuspended.copy();
+        this.dashboardSuspended = other.dashboardSuspended == null ? null : other.dashboardSuspended.copy();
         this.createdAt = other.createdAt == null ? null : other.createdAt.copy();
         this.updatedAt = other.updatedAt == null ? null : other.updatedAt.copy();
         this.tenantSettingsId = other.tenantSettingsId == null ? null : other.tenantSettingsId.copy();
@@ -322,6 +328,36 @@ public class TenantOrganizationCriteria implements Serializable, Criteria {
         this.stripeCustomerId = stripeCustomerId;
     }
 
+    public BooleanFilter getWebsiteSuspended() {
+        return websiteSuspended;
+    }
+
+    public BooleanFilter websiteSuspended() {
+        if (websiteSuspended == null) {
+            websiteSuspended = new BooleanFilter();
+        }
+        return websiteSuspended;
+    }
+
+    public void setWebsiteSuspended(BooleanFilter websiteSuspended) {
+        this.websiteSuspended = websiteSuspended;
+    }
+
+    public BooleanFilter getDashboardSuspended() {
+        return dashboardSuspended;
+    }
+
+    public BooleanFilter dashboardSuspended() {
+        if (dashboardSuspended == null) {
+            dashboardSuspended = new BooleanFilter();
+        }
+        return dashboardSuspended;
+    }
+
+    public void setDashboardSuspended(BooleanFilter dashboardSuspended) {
+        this.dashboardSuspended = dashboardSuspended;
+    }
+
     public BooleanFilter getIsActive() {
         return isActive;
     }
@@ -445,6 +481,8 @@ public class TenantOrganizationCriteria implements Serializable, Criteria {
             Objects.equals(monthlyFeeUsd, that.monthlyFeeUsd) &&
             Objects.equals(stripeCustomerId, that.stripeCustomerId) &&
             Objects.equals(isActive, that.isActive) &&
+            Objects.equals(websiteSuspended, that.websiteSuspended) &&
+            Objects.equals(dashboardSuspended, that.dashboardSuspended) &&
             Objects.equals(createdAt, that.createdAt) &&
             Objects.equals(updatedAt, that.updatedAt) &&
             Objects.equals(tenantSettingsId, that.tenantSettingsId) &&
@@ -472,6 +510,8 @@ public class TenantOrganizationCriteria implements Serializable, Criteria {
             monthlyFeeUsd,
             stripeCustomerId,
             isActive,
+            websiteSuspended,
+            dashboardSuspended,
             createdAt,
             updatedAt,
             tenantSettingsId,
@@ -500,6 +540,8 @@ public class TenantOrganizationCriteria implements Serializable, Criteria {
             (monthlyFeeUsd != null ? "monthlyFeeUsd=" + monthlyFeeUsd + ", " : "") +
             (stripeCustomerId != null ? "stripeCustomerId=" + stripeCustomerId + ", " : "") +
             (isActive != null ? "isActive=" + isActive + ", " : "") +
+            (websiteSuspended != null ? "websiteSuspended=" + websiteSuspended + ", " : "") +
+            (dashboardSuspended != null ? "dashboardSuspended=" + dashboardSuspended + ", " : "") +
             (createdAt != null ? "createdAt=" + createdAt + ", " : "") +
             (updatedAt != null ? "updatedAt=" + updatedAt + ", " : "") +
             (tenantSettingsId != null ? "tenantSettingsId=" + tenantSettingsId + ", " : "") +

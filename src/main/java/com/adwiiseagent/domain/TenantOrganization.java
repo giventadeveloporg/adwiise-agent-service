@@ -164,6 +164,24 @@ public class TenantOrganization implements Serializable {
     @JsonIgnoreProperties(value = { "parentOrganization", "tenantSettings" }, allowSetters = true)
     private TenantOrganization parentOrganization;
 
+    /** Platform super admin turned off the public website (every tenant ID this organization owns). */
+    @NotNull
+    @Column(name = "website_suspended", nullable = false)
+    private Boolean websiteSuspended = Boolean.FALSE;
+
+    /** Platform super admin turned off admin and retail dashboard access (every tenant ID this organization owns). */
+    @NotNull
+    @Column(name = "dashboard_suspended", nullable = false)
+    private Boolean dashboardSuspended = Boolean.FALSE;
+
+    /** Internal note for platform super admins. Never shown to visitors or tenant admins. */
+    @Size(max = 500)
+    @Column(name = "suspension_reason", length = 500)
+    private String suspensionReason;
+
+    @Column(name = "suspended_at")
+    private ZonedDateTime suspendedAt;
+
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
     public Long getId() {
@@ -596,6 +614,50 @@ public class TenantOrganization implements Serializable {
 
     public void setTenantSettings(Set<TenantSettings> tenantSettings) {
         this.tenantSettings = tenantSettings;
+    }
+
+    public Boolean getWebsiteSuspended() {
+        return this.websiteSuspended;
+    }
+
+    public void setWebsiteSuspended(Boolean websiteSuspended) {
+        this.websiteSuspended = websiteSuspended;
+    }
+
+    public Boolean getDashboardSuspended() {
+        return this.dashboardSuspended;
+    }
+
+    public void setDashboardSuspended(Boolean dashboardSuspended) {
+        this.dashboardSuspended = dashboardSuspended;
+    }
+
+    public String getSuspensionReason() {
+        return this.suspensionReason;
+    }
+
+    public void setSuspensionReason(String suspensionReason) {
+        this.suspensionReason = suspensionReason;
+    }
+
+    public ZonedDateTime getSuspendedAt() {
+        return this.suspendedAt;
+    }
+
+    public void setSuspendedAt(ZonedDateTime suspendedAt) {
+        this.suspendedAt = suspendedAt;
+    }
+
+    /** A create that omits the suspension flags stores false, never null. */
+    @PrePersist
+    @PreUpdate
+    void applySuspensionDefaults() {
+        if (this.websiteSuspended == null) {
+            this.websiteSuspended = Boolean.FALSE;
+        }
+        if (this.dashboardSuspended == null) {
+            this.dashboardSuspended = Boolean.FALSE;
+        }
     }
 
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and

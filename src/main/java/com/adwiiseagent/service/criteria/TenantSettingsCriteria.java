@@ -61,6 +61,10 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
 
     private BooleanFilter showEventsSectionInHomePage;
 
+    private BooleanFilter websiteSuspended;
+
+    private BooleanFilter dashboardSuspended;
+
     private BooleanFilter showTeamMembersSectionInHomePage;
 
     private BooleanFilter showSponsorsSectionInHomePage;
@@ -176,6 +180,8 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
         this.customCss = other.optionalCustomCss().map(StringFilter::copy).orElse(null);
         this.customJs = other.optionalCustomJs().map(StringFilter::copy).orElse(null);
         this.showEventsSectionInHomePage = other.optionalShowEventsSectionInHomePage().map(BooleanFilter::copy).orElse(null);
+        this.websiteSuspended = other.optionalWebsiteSuspended().map(BooleanFilter::copy).orElse(null);
+        this.dashboardSuspended = other.optionalDashboardSuspended().map(BooleanFilter::copy).orElse(null);
         this.showTeamMembersSectionInHomePage = other.optionalShowTeamMembersSectionInHomePage().map(BooleanFilter::copy).orElse(null);
         this.showSponsorsSectionInHomePage = other.optionalShowSponsorsSectionInHomePage().map(BooleanFilter::copy).orElse(null);
         this.twilioAccountSid = other.optionalTwilioAccountSid().map(StringFilter::copy).orElse(null);
@@ -551,6 +557,44 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
 
     public void setCustomJs(StringFilter customJs) {
         this.customJs = customJs;
+    }
+
+    public BooleanFilter getWebsiteSuspended() {
+        return websiteSuspended;
+    }
+
+    public Optional<BooleanFilter> optionalWebsiteSuspended() {
+        return Optional.ofNullable(websiteSuspended);
+    }
+
+    public BooleanFilter websiteSuspended() {
+        if (websiteSuspended == null) {
+            setWebsiteSuspended(new BooleanFilter());
+        }
+        return websiteSuspended;
+    }
+
+    public void setWebsiteSuspended(BooleanFilter websiteSuspended) {
+        this.websiteSuspended = websiteSuspended;
+    }
+
+    public BooleanFilter getDashboardSuspended() {
+        return dashboardSuspended;
+    }
+
+    public Optional<BooleanFilter> optionalDashboardSuspended() {
+        return Optional.ofNullable(dashboardSuspended);
+    }
+
+    public BooleanFilter dashboardSuspended() {
+        if (dashboardSuspended == null) {
+            setDashboardSuspended(new BooleanFilter());
+        }
+        return dashboardSuspended;
+    }
+
+    public void setDashboardSuspended(BooleanFilter dashboardSuspended) {
+        this.dashboardSuspended = dashboardSuspended;
     }
 
     public BooleanFilter getShowEventsSectionInHomePage() {
@@ -1493,6 +1537,8 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
             Objects.equals(customCss, that.customCss) &&
             Objects.equals(customJs, that.customJs) &&
             Objects.equals(showEventsSectionInHomePage, that.showEventsSectionInHomePage) &&
+            Objects.equals(websiteSuspended, that.websiteSuspended) &&
+            Objects.equals(dashboardSuspended, that.dashboardSuspended) &&
             Objects.equals(showTeamMembersSectionInHomePage, that.showTeamMembersSectionInHomePage) &&
             Objects.equals(showSponsorsSectionInHomePage, that.showSponsorsSectionInHomePage) &&
             Objects.equals(twilioAccountSid, that.twilioAccountSid) &&
@@ -1564,6 +1610,8 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
             customCss,
             customJs,
             showEventsSectionInHomePage,
+            websiteSuspended,
+            dashboardSuspended,
             showTeamMembersSectionInHomePage,
             showSponsorsSectionInHomePage,
             twilioAccountSid,
@@ -1636,6 +1684,8 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
                 optionalCustomCss().map(f -> "customCss=" + f + ", ").orElse("") +
                 optionalCustomJs().map(f -> "customJs=" + f + ", ").orElse("") +
                 optionalShowEventsSectionInHomePage().map(f -> "showEventsSectionInHomePage=" + f + ", ").orElse("") +
+                optionalWebsiteSuspended().map(f -> "websiteSuspended=" + f + ", ").orElse("") +
+                optionalDashboardSuspended().map(f -> "dashboardSuspended=" + f + ", ").orElse("") +
                 optionalShowTeamMembersSectionInHomePage().map(f -> "showTeamMembersSectionInHomePage=" + f + ", ")
                         .orElse("")
                 +

@@ -147,6 +147,13 @@ public class TenantOrganizationQueryService extends QueryService<TenantOrganizat
             if (criteria.getIsActive() != null) {
                 specification = specification.and(buildSpecification(criteria.getIsActive(), TenantOrganization_.isActive));
             }
+            if (criteria.getWebsiteSuspended() != null) {
+                specification = specification.and(buildSpecification(criteria.getWebsiteSuspended(), TenantOrganization_.websiteSuspended));
+            }
+            if (criteria.getDashboardSuspended() != null) {
+                specification =
+                    specification.and(buildSpecification(criteria.getDashboardSuspended(), TenantOrganization_.dashboardSuspended));
+            }
             if (criteria.getCreatedAt() != null) {
                 specification = specification.and(buildRangeSpecification(criteria.getCreatedAt(), TenantOrganization_.createdAt));
             }

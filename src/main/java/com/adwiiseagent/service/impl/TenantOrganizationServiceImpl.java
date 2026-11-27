@@ -88,9 +88,36 @@ public class TenantOrganizationServiceImpl implements TenantOrganizationService 
         tenantOrganizationProfileValidator.validateAndNormalize(tenantOrganizationDTO);
         requireUniqueOrganizationName(tenantOrganizationDTO);
         requireUniqueDomain(tenantOrganizationDTO);
+        keepStoredSuspensionWhenOmitted(tenantOrganizationDTO);
         TenantOrganization tenantOrganization = tenantOrganizationMapper.toEntity(tenantOrganizationDTO);
         tenantOrganization = tenantOrganizationRepository.save(tenantOrganization);
         return decorate(tenantOrganizationMapper.toDto(tenantOrganization));
+    }
+
+    /**
+     * A full PUT that leaves out the suspension fields must not lift a suspension a platform
+     * super admin set. Copy the stored values onto the DTO for any field it omits.
+     */
+    private void keepStoredSuspensionWhenOmitted(TenantOrganizationDTO dto) {
+        if (dto.getId() == null) {
+            return;
+        }
+        tenantOrganizationRepository
+            .findById(dto.getId())
+            .ifPresent(stored -> {
+                if (dto.getWebsiteSuspended() == null) {
+                    dto.setWebsiteSuspended(stored.getWebsiteSuspended());
+                }
+                if (dto.getDashboardSuspended() == null) {
+                    dto.setDashboardSuspended(stored.getDashboardSuspended());
+                }
+                if (dto.getSuspensionReason() == null) {
+                    dto.setSuspensionReason(stored.getSuspensionReason());
+                }
+                if (dto.getSuspendedAt() == null) {
+                    dto.setSuspendedAt(stored.getSuspendedAt());
+                }
+            });
     }
 
     @Override

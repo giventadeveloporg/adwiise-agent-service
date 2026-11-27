@@ -329,6 +329,49 @@ public class TenantSettingsDTO implements Serializable {
 
     private TenantOrganizationDTO tenantOrganization;
 
+    /** Platform super admin turned off the public website. */
+    private Boolean websiteSuspended;
+
+    /** Platform super admin turned off admin and retail dashboard access. */
+    private Boolean dashboardSuspended;
+
+    @Size(max = 500)
+    private String suspensionReason;
+
+    private ZonedDateTime suspendedAt;
+
+    public Boolean getWebsiteSuspended() {
+        return websiteSuspended;
+    }
+
+    public void setWebsiteSuspended(Boolean websiteSuspended) {
+        this.websiteSuspended = websiteSuspended;
+    }
+
+    public Boolean getDashboardSuspended() {
+        return dashboardSuspended;
+    }
+
+    public void setDashboardSuspended(Boolean dashboardSuspended) {
+        this.dashboardSuspended = dashboardSuspended;
+    }
+
+    public String getSuspensionReason() {
+        return suspensionReason;
+    }
+
+    public void setSuspensionReason(String suspensionReason) {
+        this.suspensionReason = suspensionReason;
+    }
+
+    public ZonedDateTime getSuspendedAt() {
+        return suspendedAt;
+    }
+
+    public void setSuspendedAt(ZonedDateTime suspendedAt) {
+        this.suspendedAt = suspendedAt;
+    }
+
     public Long getId() {
         return id;
     }
