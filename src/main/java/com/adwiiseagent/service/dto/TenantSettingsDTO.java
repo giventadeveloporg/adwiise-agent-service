@@ -179,6 +179,10 @@ public class TenantSettingsDTO implements Serializable {
     @Size(max = 1024)
     private String repositoryUrl;
 
+    /** Local project folder path or folder name for this tenant. */
+    @Size(max = 1024)
+    private String repositoryProjectFolder;
+
     private Long homepageCacheVersion;
 
     @Schema(
@@ -806,6 +810,14 @@ public class TenantSettingsDTO implements Serializable {
         this.repositoryUrl = repositoryUrl;
     }
 
+    public String getRepositoryProjectFolder() {
+        return repositoryProjectFolder;
+    }
+
+    public void setRepositoryProjectFolder(String repositoryProjectFolder) {
+        this.repositoryProjectFolder = repositoryProjectFolder;
+    }
+
     public Long getHomepageCacheVersion() {
         return homepageCacheVersion;
     }
@@ -1288,6 +1300,7 @@ public class TenantSettingsDTO implements Serializable {
                 ", tenantName='" + getTenantName() + "'" +
                 ", whatsappUrl='" + getWhatsappUrl() + "'" +
                 ", repositoryUrl='" + getRepositoryUrl() + "'" +
+                ", repositoryProjectFolder='" + getRepositoryProjectFolder() + "'" +
                 ", homepageCacheVersion=" + getHomepageCacheVersion() +
                 ", defaultHeroImageUrlsJson='" + getDefaultHeroImageUrlsJson() + "'" +
                 ", defaultHeroDisplayMode='" + getDefaultHeroDisplayMode() + "'" +

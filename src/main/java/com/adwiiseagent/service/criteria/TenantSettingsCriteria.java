@@ -29,6 +29,10 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
 
     private StringFilter tenantId;
 
+    private StringFilter repositoryUrl;
+
+    private StringFilter repositoryProjectFolder;
+
     private BooleanFilter allowUserRegistration;
 
     private BooleanFilter requireAdminApproval;
@@ -164,6 +168,8 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
     public TenantSettingsCriteria(TenantSettingsCriteria other) {
         this.id = other.optionalId().map(LongFilter::copy).orElse(null);
         this.tenantId = other.optionalTenantId().map(StringFilter::copy).orElse(null);
+        this.repositoryUrl = other.optionalRepositoryUrl().map(StringFilter::copy).orElse(null);
+        this.repositoryProjectFolder = other.optionalRepositoryProjectFolder().map(StringFilter::copy).orElse(null);
         this.allowUserRegistration = other.optionalAllowUserRegistration().map(BooleanFilter::copy).orElse(null);
         this.requireAdminApproval = other.optionalRequireAdminApproval().map(BooleanFilter::copy).orElse(null);
         this.enableWhatsappIntegration = other.optionalEnableWhatsappIntegration().map(BooleanFilter::copy).orElse(null);
@@ -272,6 +278,44 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
 
     public void setTenantId(StringFilter tenantId) {
         this.tenantId = tenantId;
+    }
+
+    public StringFilter getRepositoryUrl() {
+        return repositoryUrl;
+    }
+
+    public Optional<StringFilter> optionalRepositoryUrl() {
+        return Optional.ofNullable(repositoryUrl);
+    }
+
+    public StringFilter repositoryUrl() {
+        if (repositoryUrl == null) {
+            setRepositoryUrl(new StringFilter());
+        }
+        return repositoryUrl;
+    }
+
+    public void setRepositoryUrl(StringFilter repositoryUrl) {
+        this.repositoryUrl = repositoryUrl;
+    }
+
+    public StringFilter getRepositoryProjectFolder() {
+        return repositoryProjectFolder;
+    }
+
+    public Optional<StringFilter> optionalRepositoryProjectFolder() {
+        return Optional.ofNullable(repositoryProjectFolder);
+    }
+
+    public StringFilter repositoryProjectFolder() {
+        if (repositoryProjectFolder == null) {
+            setRepositoryProjectFolder(new StringFilter());
+        }
+        return repositoryProjectFolder;
+    }
+
+    public void setRepositoryProjectFolder(StringFilter repositoryProjectFolder) {
+        this.repositoryProjectFolder = repositoryProjectFolder;
     }
 
     public BooleanFilter getAllowUserRegistration() {
@@ -1521,6 +1565,8 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
         return (
             Objects.equals(id, that.id) &&
             Objects.equals(tenantId, that.tenantId) &&
+            Objects.equals(repositoryUrl, that.repositoryUrl) &&
+            Objects.equals(repositoryProjectFolder, that.repositoryProjectFolder) &&
             Objects.equals(allowUserRegistration, that.allowUserRegistration) &&
             Objects.equals(requireAdminApproval, that.requireAdminApproval) &&
             Objects.equals(enableWhatsappIntegration, that.enableWhatsappIntegration) &&
@@ -1594,6 +1640,8 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
         return Objects.hash(
             id,
             tenantId,
+            repositoryUrl,
+            repositoryProjectFolder,
             allowUserRegistration,
             requireAdminApproval,
             enableWhatsappIntegration,

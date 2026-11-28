@@ -205,6 +205,11 @@ public class TenantSettings implements Serializable {
     @Column(name = "repository_url", length = 1024)
     private String repositoryUrl;
 
+    /** Local project folder path or folder name for this tenant. Null when unknown. */
+    @Size(max = 1024)
+    @Column(name = "repository_project_folder", length = 1024)
+    private String repositoryProjectFolder;
+
     @NotNull
     @Column(name = "homepage_cache_version", nullable = false)
     private Long homepageCacheVersion = 0L;
@@ -1670,6 +1675,19 @@ public class TenantSettings implements Serializable {
         this.repositoryUrl = repositoryUrl;
     }
 
+    public String getRepositoryProjectFolder() {
+        return this.repositoryProjectFolder;
+    }
+
+    public TenantSettings repositoryProjectFolder(String repositoryProjectFolder) {
+        this.setRepositoryProjectFolder(repositoryProjectFolder);
+        return this;
+    }
+
+    public void setRepositoryProjectFolder(String repositoryProjectFolder) {
+        this.repositoryProjectFolder = repositoryProjectFolder;
+    }
+
     public Boolean getWebsiteSuspended() {
         return this.websiteSuspended;
     }
@@ -1788,6 +1806,7 @@ public class TenantSettings implements Serializable {
                 ", tenantName='" + getTenantName() + "'" +
                 ", whatsappUrl='" + getWhatsappUrl() + "'" +
                 ", repositoryUrl='" + getRepositoryUrl() + "'" +
+                ", repositoryProjectFolder='" + getRepositoryProjectFolder() + "'" +
                 ", homepageCacheVersion=" + getHomepageCacheVersion() +
                 ", defaultHeroImageUrlsJson='" + getDefaultHeroImageUrlsJson() + "'" +
                 ", defaultHeroDisplayMode='" + getDefaultHeroDisplayMode() + "'" +
