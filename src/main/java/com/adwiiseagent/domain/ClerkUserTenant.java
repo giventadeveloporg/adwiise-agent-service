@@ -5,8 +5,6 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.time.ZonedDateTime;
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
 
 /**
  * Junction table for multi-tenant user relationships.
@@ -17,7 +15,7 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
     name = "clerk_user_tenant",
     uniqueConstraints = { @UniqueConstraint(name = "uq_clerk_user_tenant", columnNames = { "user_profile_id", "tenant_id" }) }
 )
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+// No Hibernate second-level cache: tenant/identity mappings must always be read from the database.
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class ClerkUserTenant implements Serializable {
 

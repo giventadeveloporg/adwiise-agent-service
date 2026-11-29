@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -119,12 +118,7 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(
-        value = "tenantSettings",
-        key = "#id",
-        // Optional return: Spring may expose the inner DTO as #result in unless — do not call isEmpty() on DTO
-        unless = "#result == null || (#result instanceof T(java.util.Optional) && !#result.isPresent())"
-    )
+    // Not cached: tenant/identity lookups must always read the database.
     public Optional<TenantSettingsDTO> findOne(Long id) {
         LOG.debug("Request to get TenantSettings : {}", id);
         return tenantSettingsRepository.findById(id).map(tenantSettingsMapper::toDto);

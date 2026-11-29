@@ -5,8 +5,6 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.time.Instant;
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
 
 /**
  * A TenantEmailAddress entity representing email addresses associated with tenants.
@@ -18,7 +16,7 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
         @UniqueConstraint(name = "ux_tenant_email_addresses_tenant_type", columnNames = { "tenant_id", "email_type", "email_address" }),
     }
 )
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+// No Hibernate second-level cache: tenant/identity mappings must always be read from the database.
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class TenantEmailAddress implements Serializable {
 

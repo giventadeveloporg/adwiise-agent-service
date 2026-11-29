@@ -44,11 +44,9 @@ public class CacheConfiguration {
     @Bean
     public JCacheManagerCustomizer cacheManagerCustomizer() {
         return cm -> {
-            createCache(cm, com.adwiiseagent.domain.UserProfile.class.getName());
             createCache(cm, com.adwiiseagent.domain.UserSubscription.class.getName());
             createCache(cm, com.adwiiseagent.domain.UserTask.class.getName());
             createCache(cm, com.adwiiseagent.domain.EventMedia.class.getName());
-            createCache(cm, com.adwiiseagent.domain.TenantOrganization.class.getName());
             createCache(cm, com.adwiiseagent.domain.EventTypeDetails.class.getName());
             createCache(cm, com.adwiiseagent.domain.EventDetails.class.getName());
             createCache(cm, com.adwiiseagent.domain.EventTicketTransaction.class.getName());
@@ -60,7 +58,6 @@ public class CacheConfiguration {
             createCache(cm, com.adwiiseagent.domain.EventAdminAuditLog.class.getName());
             createCache(cm, com.adwiiseagent.domain.EventCalendarEntry.class.getName());
             createCache(cm, com.adwiiseagent.domain.UserPaymentTransaction.class.getName());
-            createCache(cm, com.adwiiseagent.domain.TenantSettings.class.getName());
             createCache(cm, com.adwiiseagent.domain.EventAttendee.class.getName());
             createCache(cm, com.adwiiseagent.domain.UserRegistrationRequest.class.getName());
             createCache(cm, com.adwiiseagent.domain.QrCodeUsage.class.getName());

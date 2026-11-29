@@ -4,8 +4,6 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.time.ZonedDateTime;
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
 
 /**
  * Maps Clerk Organization roles to application roles and permissions.
@@ -15,7 +13,7 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
     name = "clerk_organization_role",
     uniqueConstraints = { @UniqueConstraint(name = "uq_clerk_org_role", columnNames = { "clerk_org_id", "clerk_role_name" }) }
 )
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+// No Hibernate second-level cache: tenant/identity mappings must always be read from the database.
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class ClerkOrganizationRole implements Serializable {
 

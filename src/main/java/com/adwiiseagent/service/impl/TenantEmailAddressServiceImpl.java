@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -151,7 +150,7 @@ public class TenantEmailAddressServiceImpl implements TenantEmailAddressService 
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = "tenantEmailAddresses", key = "'tenantId:' + #tenantId", unless = "#result == null || #result.isEmpty()")
+    // Not cached: tenant/identity lookups must always read the database.
     public List<TenantEmailAddressDTO> findByTenantId(String tenantId) {
         log.debug("Request to get TenantEmailAddresses by tenantId : {}", tenantId);
         return tenantEmailAddressRepository
@@ -163,11 +162,7 @@ public class TenantEmailAddressServiceImpl implements TenantEmailAddressService 
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(
-        value = "tenantEmailAddresses",
-        key = "'tenantId:' + #tenantId + ':isActive:' + #isActive",
-        unless = "#result == null || #result.isEmpty()"
-    )
+    // Not cached: tenant/identity lookups must always read the database.
     public List<TenantEmailAddressDTO> findByTenantIdAndIsActive(String tenantId, Boolean isActive) {
         log.debug("Request to get TenantEmailAddresses by tenantId {} and isActive : {}", tenantId, isActive);
         return tenantEmailAddressRepository

@@ -9,8 +9,6 @@ import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.HashSet;
 import java.util.Set;
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
 
 /**
  * TenantOrganization and TenantSettings JDL Entities
@@ -18,7 +16,7 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
  */
 @Entity
 @Table(name = "tenant_organization")
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+// No Hibernate second-level cache: tenant/identity mappings must always be read from the database.
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class TenantOrganization implements Serializable {
 

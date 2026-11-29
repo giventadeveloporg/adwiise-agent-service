@@ -14,7 +14,6 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -78,7 +77,7 @@ public class SatelliteDomainServiceImpl implements SatelliteDomainService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = "satelliteDomains", key = "#id", unless = "#result == null")
+    // Not cached: tenant/identity lookups must always read the database.
     public Optional<SatelliteDomainDTO> findOne(Long id) {
         LOG.debug("Request to get SatelliteDomain : {}", id);
         return satelliteDomainRepository.findById(id).map(satelliteDomainMapper::toDto);
