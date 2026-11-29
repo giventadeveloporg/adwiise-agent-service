@@ -15,6 +15,7 @@ import com.adwiiseagent.security.SecurityUtils;
 import com.adwiiseagent.security.TenantContext;
 import com.adwiiseagent.service.AccessRoleLookup;
 import com.adwiiseagent.service.RetailAccessService;
+import com.adwiiseagent.service.UserProfileRoleService;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -41,23 +42,37 @@ public class RetailAccessServiceImpl implements RetailAccessService {
     private final RetailUserRegionAssignmentRepository regionAssignmentRepository;
     private final RetailLocationRepository retailLocationRepository;
     private final AccessRoleLookup accessRoleLookup;
+    private final UserProfileRoleService userProfileRoleService;
 
     public RetailAccessServiceImpl(
         UserProfileRepository userProfileRepository,
         RetailUserLocationAssignmentRepository assignmentRepository,
         RetailUserRegionAssignmentRepository regionAssignmentRepository,
         RetailLocationRepository retailLocationRepository,
-        AccessRoleLookup accessRoleLookup
+        AccessRoleLookup accessRoleLookup,
+        UserProfileRoleService userProfileRoleService
     ) {
         this.userProfileRepository = userProfileRepository;
         this.assignmentRepository = assignmentRepository;
         this.regionAssignmentRepository = regionAssignmentRepository;
         this.retailLocationRepository = retailLocationRepository;
         this.accessRoleLookup = accessRoleLookup;
+        this.userProfileRoleService = userProfileRoleService;
     }
 
+    /** The widest location scope over all of the user's roles (ALL beats ASSIGNED beats NONE). */
     private AccessRoleLookup.Scope scopeOf(UserProfile profile) {
-        return accessRoleLookup.locationScope(profile.getUserRole(), profile.getTenantId());
+        AccessRoleLookup.Scope widest = AccessRoleLookup.Scope.NONE;
+        for (String role : userProfileRoleService.rolesOf(profile)) {
+            AccessRoleLookup.Scope scope = accessRoleLookup.locationScope(role, profile.getTenantId());
+            if (scope == AccessRoleLookup.Scope.ALL) {
+                return scope;
+            }
+            if (scope == AccessRoleLookup.Scope.ASSIGNED) {
+                widest = scope;
+            }
+        }
+        return widest;
     }
 
     @Override
@@ -114,27 +129,32 @@ public class RetailAccessServiceImpl implements RetailAccessService {
         if (!StringUtils.hasText(tenantId)) {
             return Collections.emptySet();
         }
-        if (REGIONAL_MANAGER.equals(normalizeRole(profile.getUserRole()))) {
+        // Directly assigned stores, plus every store in an assigned region for a regional manager.
+        Set<Long> allowed = assignmentRepository
+            .findByTenantIdAndUserProfileId(tenantId, profile.getId())
+            .stream()
+            .map(RetailUserLocationAssignment::getLocationId)
+            .collect(Collectors.toCollection(HashSet::new));
+        boolean regionalManager = userProfileRoleService
+            .rolesOf(profile)
+            .stream()
+            .anyMatch(role -> REGIONAL_MANAGER.equals(normalizeRole(role)));
+        if (regionalManager) {
             List<String> regions = regionAssignmentRepository
                 .findByTenantIdAndUserProfileId(tenantId, profile.getId())
                 .stream()
                 .map(RetailUserRegionAssignment::getRegion)
                 .filter(StringUtils::hasText)
                 .toList();
-            if (regions.isEmpty()) {
-                return Collections.emptySet();
+            if (!regions.isEmpty()) {
+                retailLocationRepository
+                    .findByTenantIdAndRegionIn(tenantId, regions)
+                    .stream()
+                    .map(RetailLocation::getId)
+                    .forEach(allowed::add);
             }
-            return retailLocationRepository
-                .findByTenantIdAndRegionIn(tenantId, regions)
-                .stream()
-                .map(RetailLocation::getId)
-                .collect(Collectors.toCollection(HashSet::new));
         }
-        return assignmentRepository
-            .findByTenantIdAndUserProfileId(tenantId, profile.getId())
-            .stream()
-            .map(RetailUserLocationAssignment::getLocationId)
-            .collect(Collectors.toCollection(HashSet::new));
+        return allowed;
     }
 
     @Override

@@ -10,6 +10,8 @@ import org.mapstruct.*;
 @Mapper(componentModel = "spring")
 public interface UserProfileMapper extends EntityMapper<UserProfileDTO, UserProfile> {
     @Mapping(target = "reviewedByAdmin", source = "reviewedByAdmin", qualifiedByName = "userProfileId")
+    // Filled from user_profile_access_role by UserProfileRoleService.
+    @Mapping(target = "userRoles", ignore = true)
     UserProfileDTO toDto(UserProfile s);
 
     @Named("userProfileId")

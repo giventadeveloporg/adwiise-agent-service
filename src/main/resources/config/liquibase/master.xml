@@ -42,7 +42,6 @@
     <include file="config/liquibase/changelog/20250530141038_added_entity_UserPaymentTransaction.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250530141138_added_entity_TenantSettings.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250530141238_added_entity_EventAttendee.xml" relativeToChangelogFile="false"/>
-    <include file="config/liquibase/changelog/20250530141338_added_entity_UserRegistrationRequest.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250530141438_added_entity_QrCodeUsage.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250530141538_added_entity_BulkOperationLog.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250603051617_added_entity_EventAttendeeGuest.xml" relativeToChangelogFile="false"/>
@@ -53,7 +52,6 @@
     <include file="config/liquibase/changelog/20250607220442_added_entity_EventLiveUpdate.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250607220542_added_entity_EventLiveUpdateAttachment.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250624034256_added_entity_EmailLog.xml" relativeToChangelogFile="false"/>
-    <include file="config/liquibase/changelog/20250624034356_added_entity_WhatsAppLog.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250624034456_added_entity_CommunicationCampaign.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250625212141_added_entity_EventTicketTransactionItem.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20251028_added_entity_FocusGroup.xml" relativeToChangelogFile="false"/>
@@ -79,7 +77,6 @@
     <include file="config/liquibase/changelog/20250530141038_added_entity_constraints_UserPaymentTransaction.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250530141138_added_entity_constraints_TenantSettings.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250530141238_added_entity_constraints_EventAttendee.xml" relativeToChangelogFile="false"/>
-    <include file="config/liquibase/changelog/20250530141338_added_entity_constraints_UserRegistrationRequest.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250530141438_added_entity_constraints_QrCodeUsage.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250530141538_added_entity_constraints_BulkOperationLog.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250603051617_added_entity_constraints_EventAttendeeGuest.xml" relativeToChangelogFile="false"/>
@@ -89,7 +86,6 @@
     <include file="config/liquibase/changelog/20250607220442_added_entity_constraints_EventLiveUpdate.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250607220542_added_entity_constraints_EventLiveUpdateAttachment.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250624034256_added_entity_constraints_EmailLog.xml" relativeToChangelogFile="false"/>
-    <include file="config/liquibase/changelog/20250624034356_added_entity_constraints_WhatsAppLog.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250624034456_added_entity_constraints_CommunicationCampaign.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20250625212141_added_entity_constraints_EventTicketTransactionItem.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20251028_added_entity_constraints_FocusGroup.xml" relativeToChangelogFile="false"/>

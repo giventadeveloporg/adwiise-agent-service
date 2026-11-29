@@ -8,6 +8,7 @@ import com.adwiiseagent.repository.UserProfileRepository;
 import com.adwiiseagent.security.TenantContext;
 import com.adwiiseagent.service.AccessRoleLookup;
 import com.adwiiseagent.service.EmailSubscriptionTokenService;
+import com.adwiiseagent.service.UserProfileRoleService;
 import com.adwiiseagent.service.UserProfileService;
 import com.adwiiseagent.service.dto.UserProfileDTO;
 import com.adwiiseagent.service.mapper.UserProfileMapper;
@@ -43,16 +44,32 @@ public class UserProfileServiceImpl implements UserProfileService {
 
     private final AccessRoleLookup accessRoleLookup;
 
+    private final UserProfileRoleService userProfileRoleService;
+
     public UserProfileServiceImpl(
         UserProfileRepository userProfileRepository,
         UserProfileMapper userProfileMapper,
         EmailSubscriptionTokenService emailSubscriptionTokenService,
-        AccessRoleLookup accessRoleLookup
+        AccessRoleLookup accessRoleLookup,
+        UserProfileRoleService userProfileRoleService
     ) {
         this.userProfileRepository = userProfileRepository;
         this.userProfileMapper = userProfileMapper;
         this.emailSubscriptionTokenService = emailSubscriptionTokenService;
         this.accessRoleLookup = accessRoleLookup;
+        this.userProfileRoleService = userProfileRoleService;
+    }
+
+    /** Save the role rows after the profile row is saved, then return the DTO with its full role list. */
+    private UserProfileDTO saveRolesAndMap(UserProfile saved, List<String> requestedRoles, String previousRole) {
+        if (requestedRoles != null) {
+            userProfileRoleService.replaceRoles(saved, requestedRoles);
+        } else {
+            userProfileRoleService.syncPrimaryRole(saved, previousRole);
+        }
+        UserProfileDTO dto = userProfileMapper.toDto(saved);
+        dto.setUserRoles(userProfileRoleService.rolesOf(saved));
+        return dto;
     }
 
     @Override
@@ -60,6 +77,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     public UserProfileDTO save(UserProfileDTO userProfileDTO) {
         log.debug("Request to save UserProfile : {}", userProfileDTO);
         UserProfile userProfile = userProfileMapper.toEntity(userProfileDTO);
+        String previousRole = null;
 
         // Check if this is a new user (no ID) and if a user with the same tenantId and userId already exists
         // This prevents duplicate key constraint violations on the unique constraint ux_user_profile__tenant_user
@@ -75,6 +93,7 @@ public class UserProfileServiceImpl implements UserProfileService {
                     userProfile.getUserId()
                 );
                 UserProfile existing = existingUserProfile.orElseThrow();
+                previousRole = existing.getUserRole();
                 // Merge data from DTO into existing entity
                 userProfileMapper.partialUpdate(existing, userProfileDTO);
                 userProfile = existing;
@@ -84,6 +103,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         if (userProfile.getUserRole() == null || userProfile.getUserRole().isBlank()) {
             userProfile.setUserRole(UserRoleType.MEMBER.name());
         }
+        List<String> requestedRoles = userProfileRoleService.prepareRoles(userProfile, userProfileDTO.getUserRoles());
         accessRoleLookup.requireAssignable(userProfile.getUserRole(), userProfile.getTenantId());
 
         if (userProfile.getUserStatus() == null) {
@@ -103,49 +123,55 @@ public class UserProfileServiceImpl implements UserProfileService {
         generateEmailSubscriptionTokenIfNeeded(userProfile);
 
         userProfile = userProfileRepository.save(userProfile);
-        return userProfileMapper.toDto(userProfile);
+        return saveRolesAndMap(userProfile, requestedRoles, previousRole);
     }
 
     @Override
     @CacheEvict(value = { "userProfiles", "userProfilesByUserId", "userProfilesByEmail" }, allEntries = true)
     public UserProfileDTO update(UserProfileDTO userProfileDTO) {
         log.debug("Request to update UserProfile : {}", userProfileDTO);
+        String previousRole = userProfileDTO.getId() == null
+            ? null
+            : userProfileRepository.findById(userProfileDTO.getId()).map(UserProfile::getUserRole).orElse(null);
         UserProfile userProfile = userProfileMapper.toEntity(userProfileDTO);
 
         normalizeEmail(userProfile);
         if (userProfile.getUserRole() == null || userProfile.getUserRole().isBlank()) {
             userProfile.setUserRole(UserRoleType.MEMBER.name());
         }
+        List<String> requestedRoles = userProfileRoleService.prepareRoles(userProfile, userProfileDTO.getUserRoles());
         accessRoleLookup.requireAssignable(userProfile.getUserRole(), userProfile.getTenantId());
 
         // Generate JWT token for email subscription
         generateEmailSubscriptionTokenIfNeeded(userProfile);
 
         userProfile = userProfileRepository.save(userProfile);
-        return userProfileMapper.toDto(userProfile);
+        return saveRolesAndMap(userProfile, requestedRoles, previousRole);
     }
 
     @Override
     public Optional<UserProfileDTO> partialUpdate(UserProfileDTO userProfileDTO) {
         log.debug("Request to partially update UserProfile : {}", userProfileDTO);
 
-        return userProfileRepository
-            .findById(userProfileDTO.getId())
-            .map(existingUserProfile -> {
-                userProfileMapper.partialUpdate(existingUserProfile, userProfileDTO);
+        Optional<UserProfile> found = userProfileRepository.findById(userProfileDTO.getId());
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        UserProfile existingUserProfile = found.orElseThrow();
+        String previousRole = existingUserProfile.getUserRole();
+        userProfileMapper.partialUpdate(existingUserProfile, userProfileDTO);
 
-                // Normalize email (trim and convert empty strings to NULL to satisfy database constraint)
-                normalizeEmail(existingUserProfile);
+        // Normalize email (trim and convert empty strings to NULL to satisfy database constraint)
+        normalizeEmail(existingUserProfile);
 
-                generateEmailSubscriptionTokenIfNeeded(existingUserProfile);
-                if (existingUserProfile.getUserRole() != null && !existingUserProfile.getUserRole().isBlank()) {
-                    accessRoleLookup.requireAssignable(existingUserProfile.getUserRole(), existingUserProfile.getTenantId());
-                }
+        generateEmailSubscriptionTokenIfNeeded(existingUserProfile);
+        List<String> requestedRoles = userProfileRoleService.prepareRoles(existingUserProfile, userProfileDTO.getUserRoles());
+        if (existingUserProfile.getUserRole() != null && !existingUserProfile.getUserRole().isBlank()) {
+            accessRoleLookup.requireAssignable(existingUserProfile.getUserRole(), existingUserProfile.getTenantId());
+        }
 
-                return existingUserProfile;
-            })
-            .map(userProfileRepository::save)
-            .map(userProfileMapper::toDto);
+        UserProfile saved = userProfileRepository.save(existingUserProfile);
+        return Optional.of(saveRolesAndMap(saved, requestedRoles, previousRole));
     }
 
     @Override
@@ -175,7 +201,14 @@ public class UserProfileServiceImpl implements UserProfileService {
     // Not cached: tenant/identity lookups must always read the database.
     public Optional<UserProfileDTO> findOne(Long id) {
         log.debug("Request to get UserProfile : {}", id);
-        return userProfileRepository.findById(id).map(this::refreshEmailSubscriptionTokenIfNeeded).map(userProfileMapper::toDto);
+        return userProfileRepository
+            .findById(id)
+            .map(this::refreshEmailSubscriptionTokenIfNeeded)
+            .map(profile -> {
+                UserProfileDTO dto = userProfileMapper.toDto(profile);
+                dto.setUserRoles(userProfileRoleService.rolesOf(profile));
+                return dto;
+            });
     }
 
     @Override
