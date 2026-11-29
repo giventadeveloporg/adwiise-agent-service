@@ -85,6 +85,11 @@ public class UserProfileDTO implements Serializable {
     /** Every access role of this profile, primary role first. Null on input means "leave the roles unchanged". */
     private java.util.List<String> userRoles;
 
+    /** PRODUCTION, DEVELOPMENT or LOCAL: the Clerk environment the user signed up in. Null when unknown. */
+    @Size(max = 16)
+    @Pattern(regexp = "PRODUCTION|DEVELOPMENT|LOCAL")
+    private String clerkEnvironment;
+
     private LocalDate reviewedByAdminAt;
 
     @Size(max = 255)
@@ -313,6 +318,14 @@ public class UserProfileDTO implements Serializable {
 
     public void setUserRoles(java.util.List<String> userRoles) {
         this.userRoles = userRoles;
+    }
+
+    public String getClerkEnvironment() {
+        return clerkEnvironment;
+    }
+
+    public void setClerkEnvironment(String clerkEnvironment) {
+        this.clerkEnvironment = clerkEnvironment;
     }
 
     public LocalDate getReviewedByAdminAt() {

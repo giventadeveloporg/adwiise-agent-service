@@ -192,6 +192,11 @@ public class UserProfile implements Serializable {
     @Column(name = "clerk_metadata", columnDefinition = "text")
     private String clerkMetadata;
 
+    /** PRODUCTION, DEVELOPMENT or LOCAL: the Clerk environment the user signed up in. */
+    @Size(max = 16)
+    @Column(name = "clerk_environment", length = 16)
+    private String clerkEnvironment;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JsonIgnoreProperties(value = { "reviewedByAdmin", "userSubscription" }, allowSetters = true)
     private UserProfile reviewedByAdmin;
@@ -835,6 +840,14 @@ public class UserProfile implements Serializable {
 
     public void setClerkMetadata(String clerkMetadata) {
         this.clerkMetadata = clerkMetadata;
+    }
+
+    public String getClerkEnvironment() {
+        return this.clerkEnvironment;
+    }
+
+    public void setClerkEnvironment(String clerkEnvironment) {
+        this.clerkEnvironment = clerkEnvironment;
     }
 
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
