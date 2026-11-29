@@ -59,7 +59,6 @@ public class CacheConfiguration {
             createCache(cm, com.adwiiseagent.domain.EventCalendarEntry.class.getName());
             createCache(cm, com.adwiiseagent.domain.UserPaymentTransaction.class.getName());
             createCache(cm, com.adwiiseagent.domain.EventAttendee.class.getName());
-            createCache(cm, com.adwiiseagent.domain.UserRegistrationRequest.class.getName());
             createCache(cm, com.adwiiseagent.domain.QrCodeUsage.class.getName());
             createCache(cm, com.adwiiseagent.domain.BulkOperationLog.class.getName());
             createCache(cm, com.adwiiseagent.domain.EventAttendeeGuest.class.getName());
