@@ -6,6 +6,7 @@ import com.adwiiseagent.service.AdminService;
 import com.adwiiseagent.service.ClerkIntegrationService;
 import com.adwiiseagent.service.PermissionService;
 import com.adwiiseagent.service.UserProfileQueryService;
+import com.adwiiseagent.service.UserProfileRoleService;
 import com.adwiiseagent.service.criteria.UserProfileCriteria;
 import com.adwiiseagent.service.dto.AdminUserResponse;
 import com.adwiiseagent.service.dto.UpdateRoleRequest;
@@ -34,17 +35,20 @@ public class AdminServiceImpl implements AdminService {
     private final UserProfileQueryService userProfileQueryService;
     private final PermissionService permissionService;
     private final ClerkIntegrationService clerkIntegrationService;
+    private final UserProfileRoleService userProfileRoleService;
 
     public AdminServiceImpl(
         UserProfileRepository userProfileRepository,
         UserProfileQueryService userProfileQueryService,
         PermissionService permissionService,
-        ClerkIntegrationService clerkIntegrationService
+        ClerkIntegrationService clerkIntegrationService,
+        UserProfileRoleService userProfileRoleService
     ) {
         this.userProfileRepository = userProfileRepository;
         this.userProfileQueryService = userProfileQueryService;
         this.permissionService = permissionService;
         this.clerkIntegrationService = clerkIntegrationService;
+        this.userProfileRoleService = userProfileRoleService;
     }
 
     @Override
@@ -104,6 +108,7 @@ public class AdminServiceImpl implements AdminService {
         }
 
         userProfileRepository.save(userProfile);
+        userProfileRoleService.syncPrimaryRole(userProfile, oldRole);
 
         log.info("Updated user {} role from {} to {}", userId, oldRole, request.getRole());
 

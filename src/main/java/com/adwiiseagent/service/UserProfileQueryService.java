@@ -34,9 +34,29 @@ public class UserProfileQueryService extends QueryService<UserProfile> {
 
     private final UserProfileMapper userProfileMapper;
 
-    public UserProfileQueryService(UserProfileRepository userProfileRepository, UserProfileMapper userProfileMapper) {
+    private final UserProfileRoleService userProfileRoleService;
+
+    public UserProfileQueryService(
+        UserProfileRepository userProfileRepository,
+        UserProfileMapper userProfileMapper,
+        UserProfileRoleService userProfileRoleService
+    ) {
         this.userProfileRepository = userProfileRepository;
         this.userProfileMapper = userProfileMapper;
+        this.userProfileRoleService = userProfileRoleService;
+    }
+
+    /** Matches a profile whose primary role or any extra role (user_profile_access_role) is one of the codes. */
+    private static Specification<UserProfile> hasAnyRole(List<String> roleCodes) {
+        List<String> codes = roleCodes.stream().map(UserProfileRoleService::normalize).filter(StringUtils::hasText).toList();
+        return (root, query, cb) -> {
+            var sub = query.subquery(Long.class);
+            var role = sub.from(UserProfileAccessRole.class);
+            sub
+                .select(role.get("id"))
+                .where(cb.equal(role.get("userProfileId"), root.get(UserProfile_.id)), role.get("roleCode").in(codes));
+            return cb.or(cb.upper(root.get(UserProfile_.userRole)).in(codes), cb.exists(sub));
+        };
     }
 
     /**
@@ -61,7 +81,9 @@ public class UserProfileQueryService extends QueryService<UserProfile> {
     public Page<UserProfileDTO> findByCriteria(UserProfileCriteria criteria, Pageable page) {
         log.debug("find by criteria : {}, page: {}", criteria, page);
         final Specification<UserProfile> specification = createSpecification(criteria);
-        return userProfileRepository.findAll(specification, page).map(userProfileMapper::toDto);
+        Page<UserProfileDTO> result = userProfileRepository.findAll(specification, page).map(userProfileMapper::toDto);
+        userProfileRoleService.fillRoles(result.getContent());
+        return result;
     }
 
     /**
@@ -162,7 +184,14 @@ public class UserProfileQueryService extends QueryService<UserProfile> {
             if (criteria.getUserStatus() != null) {
                 specification = specification.and(buildStringSpecification(criteria.getUserStatus(), UserProfile_.userStatus));
             }
-            if (criteria.getUserRole() != null) {
+            if (criteria.getUserRole() != null && StringUtils.hasText(criteria.getUserRole().getEquals())) {
+                // userRole.equals and userRole.in find a user who holds the role as primary or extra role.
+                specification = specification.and(hasAnyRole(List.of(criteria.getUserRole().getEquals())));
+            } else if (
+                criteria.getUserRole() != null && criteria.getUserRole().getIn() != null && !criteria.getUserRole().getIn().isEmpty()
+            ) {
+                specification = specification.and(hasAnyRole(criteria.getUserRole().getIn()));
+            } else if (criteria.getUserRole() != null) {
                 specification = specification.and(buildStringSpecification(criteria.getUserRole(), UserProfile_.userRole));
             }
             if (criteria.getReviewedByAdminAt() != null) {

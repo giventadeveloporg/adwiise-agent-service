@@ -5,6 +5,8 @@ import com.adwiiseagent.properties.RoleMappingConfiguration;
 import com.adwiiseagent.repository.UserProfileRepository;
 import com.adwiiseagent.service.PermissionService;
 import com.adwiiseagent.service.TenantService;
+import com.adwiiseagent.service.UserProfileRoleService;
+import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,27 +25,30 @@ public class PermissionServiceImpl implements PermissionService {
     private final UserProfileRepository userProfileRepository;
     private final TenantService tenantService;
     private final RoleMappingConfiguration roleMappingConfiguration;
+    private final UserProfileRoleService userProfileRoleService;
 
     public PermissionServiceImpl(
         UserProfileRepository userProfileRepository,
         TenantService tenantService,
-        RoleMappingConfiguration roleMappingConfiguration
+        RoleMappingConfiguration roleMappingConfiguration,
+        UserProfileRoleService userProfileRoleService
     ) {
         this.userProfileRepository = userProfileRepository;
         this.tenantService = tenantService;
         this.roleMappingConfiguration = roleMappingConfiguration;
+        this.userProfileRoleService = userProfileRoleService;
+    }
+
+    /** Every role the user holds in the tenant (primary plus extra roles). Empty when there is no profile. */
+    private List<String> getUserRoles(String clerkUserId, String tenantId) {
+        return userProfileRepository.findByUserIdAndTenantId(clerkUserId, tenantId).map(userProfileRoleService::rolesOf).orElse(List.of());
     }
 
     @Override
     public boolean hasRole(String clerkUserId, String role, String tenantId) {
         log.debug("Checking if user {} has role {} in tenant {}", clerkUserId, role, tenantId);
 
-        String userRole = getUserRole(clerkUserId, tenantId);
-        if (userRole == null) {
-            return false;
-        }
-
-        boolean hasRole = userRole.equalsIgnoreCase(role);
+        boolean hasRole = getUserRoles(clerkUserId, tenantId).stream().anyMatch(code -> code.equalsIgnoreCase(role));
         log.debug("User {} {} role {}", clerkUserId, hasRole ? "has" : "does not have", role);
         return hasRole;
     }
@@ -52,12 +57,9 @@ public class PermissionServiceImpl implements PermissionService {
     public boolean hasMinimumRole(String clerkUserId, String requiredRole, String tenantId) {
         log.debug("Checking if user {} has minimum role {} in tenant {}", clerkUserId, requiredRole, tenantId);
 
-        String userRole = getUserRole(clerkUserId, tenantId);
-        if (userRole == null) {
-            return false;
-        }
-
-        boolean hasMinimumRole = roleMappingConfiguration.hasRole(userRole, requiredRole);
+        boolean hasMinimumRole = getUserRoles(clerkUserId, tenantId)
+            .stream()
+            .anyMatch(code -> roleMappingConfiguration.hasRole(code, requiredRole));
         log.debug("User {} {} minimum role {}", clerkUserId, hasMinimumRole ? "has" : "does not have", requiredRole);
         return hasMinimumRole;
     }
@@ -134,12 +136,9 @@ public class PermissionServiceImpl implements PermissionService {
     public boolean isAdmin(String clerkUserId, String tenantId) {
         log.debug("Checking if user {} is admin in tenant {}", clerkUserId, tenantId);
 
-        String userRole = getUserRole(clerkUserId, tenantId);
-        if (userRole == null) {
-            return false;
-        }
-
-        boolean isAdmin = userRole.equalsIgnoreCase("ADMIN") || userRole.equalsIgnoreCase("SUPER_ADMIN");
+        boolean isAdmin = getUserRoles(clerkUserId, tenantId)
+            .stream()
+            .anyMatch(code -> code.equalsIgnoreCase("ADMIN") || code.equalsIgnoreCase("SUPER_ADMIN"));
         log.debug("User {} {} admin", clerkUserId, isAdmin ? "is" : "is not");
         return isAdmin;
     }
@@ -152,7 +151,8 @@ public class PermissionServiceImpl implements PermissionService {
         boolean isSuperAdmin = userProfileRepository
             .findAll()
             .stream()
-            .anyMatch(user -> clerkUserId.equals(user.getUserId()) && "SUPER_ADMIN".equalsIgnoreCase(user.getUserRole()));
+            .filter(user -> clerkUserId.equals(user.getUserId()))
+            .anyMatch(user -> userProfileRoleService.rolesOf(user).contains("SUPER_ADMIN"));
 
         log.debug("User {} {} super admin", clerkUserId, isSuperAdmin ? "is" : "is not");
         return isSuperAdmin;

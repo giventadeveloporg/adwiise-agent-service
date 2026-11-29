@@ -3,6 +3,7 @@ package com.adwiiseagent.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
+import com.adwiiseagent.repository.UserProfileAccessRoleRepository;
 import com.adwiiseagent.repository.UserProfileRepository;
 import jakarta.servlet.ServletException;
 import java.io.IOException;
@@ -29,6 +30,9 @@ class ClerkJwtAuthenticationFilterTest {
     @Mock
     private UserProfileRepository userProfileRepository;
 
+    @Mock
+    private UserProfileAccessRoleRepository userProfileAccessRoleRepository;
+
     @AfterEach
     void cleanup() {
         SecurityContextHolder.clearContext();
@@ -36,7 +40,11 @@ class ClerkJwtAuthenticationFilterTest {
 
     @Test
     void shouldMapAdminRoleFromAuthoritiesClaim() throws ServletException, IOException {
-        ClerkJwtAuthenticationFilter filter = new ClerkJwtAuthenticationFilter(jwtDecoder, userProfileRepository);
+        ClerkJwtAuthenticationFilter filter = new ClerkJwtAuthenticationFilter(
+            jwtDecoder,
+            userProfileRepository,
+            userProfileAccessRoleRepository
+        );
         Jwt jwt = Jwt
             .withTokenValue("token")
             .header("alg", "HS256")
@@ -57,7 +65,11 @@ class ClerkJwtAuthenticationFilterTest {
 
     @Test
     void shouldAddFallbackAdminRoleForJwtAdminWithoutClaims() throws ServletException, IOException {
-        ClerkJwtAuthenticationFilter filter = new ClerkJwtAuthenticationFilter(jwtDecoder, userProfileRepository);
+        ClerkJwtAuthenticationFilter filter = new ClerkJwtAuthenticationFilter(
+            jwtDecoder,
+            userProfileRepository,
+            userProfileAccessRoleRepository
+        );
         Jwt jwt = Jwt.withTokenValue("token").header("alg", "HS256").subject("jwtadmin").build();
         when(jwtDecoder.decode("token")).thenReturn(jwt);
 
@@ -72,7 +84,11 @@ class ClerkJwtAuthenticationFilterTest {
 
     @Test
     void shouldNotGrantAdminToNonJwtAdminWhenClaimsMissing() throws ServletException, IOException {
-        ClerkJwtAuthenticationFilter filter = new ClerkJwtAuthenticationFilter(jwtDecoder, userProfileRepository);
+        ClerkJwtAuthenticationFilter filter = new ClerkJwtAuthenticationFilter(
+            jwtDecoder,
+            userProfileRepository,
+            userProfileAccessRoleRepository
+        );
         Jwt jwt = Jwt.withTokenValue("token").header("alg", "HS256").subject("normal-user").build();
         when(jwtDecoder.decode("token")).thenReturn(jwt);
 

@@ -1,6 +1,8 @@
 package com.adwiiseagent.security;
 
 import com.adwiiseagent.domain.UserProfile;
+import com.adwiiseagent.domain.UserProfileAccessRole;
+import com.adwiiseagent.repository.UserProfileAccessRoleRepository;
 import com.adwiiseagent.repository.UserProfileRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -40,10 +42,16 @@ public class ClerkJwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtDecoder jwtDecoder;
     private final UserProfileRepository userProfileRepository;
+    private final UserProfileAccessRoleRepository userProfileAccessRoleRepository;
 
-    public ClerkJwtAuthenticationFilter(JwtDecoder jwtDecoder, UserProfileRepository userProfileRepository) {
+    public ClerkJwtAuthenticationFilter(
+        JwtDecoder jwtDecoder,
+        UserProfileRepository userProfileRepository,
+        UserProfileAccessRoleRepository userProfileAccessRoleRepository
+    ) {
         this.jwtDecoder = jwtDecoder;
         this.userProfileRepository = userProfileRepository;
+        this.userProfileAccessRoleRepository = userProfileAccessRoleRepository;
     }
 
     @Override
@@ -94,6 +102,13 @@ public class ClerkJwtAuthenticationFilter extends OncePerRequestFilter {
                         if (userProfile != null) {
                             if (userProfile.getUserRole() != null) {
                                 authorities.add(new SimpleGrantedAuthority("ROLE_" + userProfile.getUserRole()));
+                            }
+                            // Extra roles from user_profile_access_role (a user may hold several in one tenant).
+                            for (UserProfileAccessRole extra : userProfileAccessRoleRepository.findByUserProfileId(userProfile.getId())) {
+                                SimpleGrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + extra.getRoleCode());
+                                if (!authorities.contains(authority)) {
+                                    authorities.add(authority);
+                                }
                             }
 
                             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(

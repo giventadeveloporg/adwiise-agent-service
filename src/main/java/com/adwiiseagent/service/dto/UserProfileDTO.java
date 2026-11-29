@@ -82,6 +82,9 @@ public class UserProfileDTO implements Serializable {
     @Size(max = 50)
     private String userRole;
 
+    /** Every access role of this profile, primary role first. Null on input means "leave the roles unchanged". */
+    private java.util.List<String> userRoles;
+
     private LocalDate reviewedByAdminAt;
 
     @Size(max = 255)
@@ -302,6 +305,14 @@ public class UserProfileDTO implements Serializable {
 
     public void setUserRole(String userRole) {
         this.userRole = userRole;
+    }
+
+    public java.util.List<String> getUserRoles() {
+        return userRoles;
+    }
+
+    public void setUserRoles(java.util.List<String> userRoles) {
+        this.userRoles = userRoles;
     }
 
     public LocalDate getReviewedByAdminAt() {

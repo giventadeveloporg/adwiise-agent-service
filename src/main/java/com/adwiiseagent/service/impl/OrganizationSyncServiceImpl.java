@@ -4,6 +4,7 @@ import com.adwiiseagent.domain.UserProfile;
 import com.adwiiseagent.repository.UserProfileRepository;
 import com.adwiiseagent.service.ClerkIntegrationService;
 import com.adwiiseagent.service.OrganizationSyncService;
+import com.adwiiseagent.service.UserProfileRoleService;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -25,10 +26,16 @@ public class OrganizationSyncServiceImpl implements OrganizationSyncService {
 
     private final ClerkIntegrationService clerkIntegrationService;
     private final UserProfileRepository userProfileRepository;
+    private final UserProfileRoleService userProfileRoleService;
 
-    public OrganizationSyncServiceImpl(ClerkIntegrationService clerkIntegrationService, UserProfileRepository userProfileRepository) {
+    public OrganizationSyncServiceImpl(
+        ClerkIntegrationService clerkIntegrationService,
+        UserProfileRepository userProfileRepository,
+        UserProfileRoleService userProfileRoleService
+    ) {
         this.clerkIntegrationService = clerkIntegrationService;
         this.userProfileRepository = userProfileRepository;
+        this.userProfileRoleService = userProfileRoleService;
     }
 
     @Override
@@ -126,9 +133,11 @@ public class OrganizationSyncServiceImpl implements OrganizationSyncService {
                     log.warn("User profile not found for user {} in tenant {}", clerkUserId, tenantId);
                     return new RuntimeException("User profile not found");
                 });
+            String previousRole = userProfile.getUserRole();
             userProfile.setUserRole(applicationRole);
             userProfile.setUpdatedAt(java.time.ZonedDateTime.now());
             userProfileRepository.save(userProfile);
+            userProfileRoleService.syncPrimaryRole(userProfile, previousRole);
 
             log.info("Updated user role to: {}", applicationRole);
             return applicationRole;
