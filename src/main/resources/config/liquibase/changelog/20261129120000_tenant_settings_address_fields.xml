@@ -8,7 +8,7 @@
         Per tenant ID (website) postal address on tenant_settings, next to phone_number and email.
         Same column set and sizes as tenant_organization's address. Adds any missing columns,
         widens state_province from 100 to 255, and replaces the old "DEPRECATED" comments.
-        Same SQL as adwiise-agent-database-repo SQLS/Current_Sqls/20261129_tenant_settings_address_fields.sql.
+        Matches the tenant_settings definition in adwiise-agent-database-repo SQLS/Current_Sqls/adwiise_agent_Latest_Schema.sql.
     -->
     <changeSet id="20261129120000-1" author="system" dbms="postgresql">
         <preConditions onFail="MARK_RAN">
