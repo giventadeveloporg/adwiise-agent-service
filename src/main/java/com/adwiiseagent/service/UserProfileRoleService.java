@@ -88,8 +88,14 @@ public class UserProfileRoleService {
         }
         String primary = normalize(profile.getUserRole());
         if (!codes.contains(primary)) {
-            profile.setUserRole(codes.iterator().next());
+            primary = codes.iterator().next();
         }
+        // Tenant sites only read user_role, so an admin role must be the primary one when the user has it.
+        if (!accessRoleLookup.grantsAdmin(primary, profile.getTenantId())) {
+            String tenantId = profile.getTenantId();
+            primary = codes.stream().filter(code -> accessRoleLookup.grantsAdmin(code, tenantId)).findFirst().orElse(primary);
+        }
+        profile.setUserRole(primary);
         return new ArrayList<>(codes);
     }
 
