@@ -16,6 +16,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import tech.jhipster.service.QueryService;
 
 /**
@@ -109,22 +110,38 @@ public class TeamMemberQueryService extends QueryService<TeamMember> {
                         ? buildStringSpecification(criteria.getPreferredFoot(), TeamMember_.preferredFoot)
                         : null,
                     criteria.getHeightCm() != null ? buildRangeSpecification(criteria.getHeightCm(), TeamMember_.heightCm) : null,
-                    criteria.getInstagramUrl() != null ? buildStringSpecification(criteria.getInstagramUrl(), TeamMember_.instagramUrl) : null
+                    criteria.getInstagramUrl() != null
+                        ? buildStringSpecification(criteria.getInstagramUrl(), TeamMember_.instagramUrl)
+                        : null
                 );
             if (criteria.getMembershipTeamGroupId() != null && criteria.getMembershipTeamGroupId().getEquals() != null) {
                 Long groupId = criteria.getMembershipTeamGroupId().getEquals();
-                specification = specification.and((root, query, cb) -> {
-                    Subquery<Long> membership = query.subquery(Long.class);
-                    Root<TeamGroupMembership> member = membership.from(TeamGroupMembership.class);
-                    membership
-                        .select(member.get("teamMemberId"))
-                        .where(
-                            cb.equal(member.get("teamGroupId"), groupId),
-                            cb.or(cb.isNull(member.get("isActive")), cb.isTrue(member.get("isActive")))
-                        );
-                    query.distinct(true);
-                    return root.get("id").in(membership);
-                });
+                specification =
+                    specification.and((root, query, cb) -> {
+                        Subquery<Long> membership = query.subquery(Long.class);
+                        Root<TeamGroupMembership> member = membership.from(TeamGroupMembership.class);
+                        membership
+                            .select(member.get("teamMemberId"))
+                            .where(
+                                cb.equal(member.get("teamGroupId"), groupId),
+                                cb.or(cb.isNull(member.get("isActive")), cb.isTrue(member.get("isActive")))
+                            );
+                        query.distinct(true);
+                        return root.get("id").in(membership);
+                    });
+            }
+            if (criteria.getSearch() != null && StringUtils.hasText(criteria.getSearch().getContains())) {
+                specification =
+                    specification.and(
+                        AnyFieldSearch.anyFieldContains(
+                            criteria.getSearch().getContains(),
+                            "firstName",
+                            "lastName",
+                            "email",
+                            "position",
+                            "instrument"
+                        )
+                    );
             }
         }
         return specification;

@@ -94,6 +94,9 @@ public class UserProfileCriteria implements Serializable, Criteria {
 
     private LongFilter userSubscriptionId;
 
+    /** Text matched against several fields at once ({@code search.contains}). */
+    private StringFilter search;
+
     private Boolean distinct;
 
     public UserProfileCriteria() {}
@@ -136,6 +139,7 @@ public class UserProfileCriteria implements Serializable, Criteria {
         this.updatedAt = other.updatedAt == null ? null : other.updatedAt.copy();
         this.reviewedByAdminId = other.reviewedByAdminId == null ? null : other.reviewedByAdminId.copy();
         this.userSubscriptionId = other.userSubscriptionId == null ? null : other.userSubscriptionId.copy();
+        this.search = other.search == null ? null : other.search.copy();
         this.distinct = other.distinct;
     }
 
@@ -707,6 +711,14 @@ public class UserProfileCriteria implements Serializable, Criteria {
         this.distinct = distinct;
     }
 
+    public StringFilter getSearch() {
+        return search;
+    }
+
+    public void setSearch(StringFilter search) {
+        this.search = search;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -754,6 +766,7 @@ public class UserProfileCriteria implements Serializable, Criteria {
             Objects.equals(updatedAt, that.updatedAt) &&
             Objects.equals(reviewedByAdminId, that.reviewedByAdminId) &&
             Objects.equals(userSubscriptionId, that.userSubscriptionId) &&
+            Objects.equals(search, that.search) &&
             Objects.equals(distinct, that.distinct)
         );
     }
@@ -798,6 +811,7 @@ public class UserProfileCriteria implements Serializable, Criteria {
             updatedAt,
             reviewedByAdminId,
             userSubscriptionId,
+            search,
             distinct
         );
     }

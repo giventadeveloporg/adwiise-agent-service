@@ -30,6 +30,9 @@ public class TeamGroupCriteria implements Serializable, Criteria {
 
     private IntegerFilter displayOrder;
 
+    /** Text matched against several fields at once ({@code search.contains}). */
+    private StringFilter search;
+
     private Boolean distinct;
 
     public TeamGroupCriteria() {}
@@ -42,6 +45,7 @@ public class TeamGroupCriteria implements Serializable, Criteria {
         this.slug = other.optionalSlug().map(StringFilter::copy).orElse(null);
         this.isActive = other.optionalIsActive().map(BooleanFilter::copy).orElse(null);
         this.displayOrder = other.optionalDisplayOrder().map(IntegerFilter::copy).orElse(null);
+        this.search = other.search == null ? null : other.search.copy();
         this.distinct = other.distinct;
     }
 
@@ -202,6 +206,14 @@ public class TeamGroupCriteria implements Serializable, Criteria {
         this.distinct = distinct;
     }
 
+    public StringFilter getSearch() {
+        return search;
+    }
+
+    public void setSearch(StringFilter search) {
+        this.search = search;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -219,13 +231,14 @@ public class TeamGroupCriteria implements Serializable, Criteria {
             Objects.equals(slug, that.slug) &&
             Objects.equals(isActive, that.isActive) &&
             Objects.equals(displayOrder, that.displayOrder) &&
+            Objects.equals(search, that.search) &&
             Objects.equals(distinct, that.distinct)
         );
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, tenantId, teamType, name, slug, isActive, displayOrder, distinct);
+        return Objects.hash(id, tenantId, teamType, name, slug, isActive, displayOrder, search, distinct);
     }
 
     // prettier-ignore

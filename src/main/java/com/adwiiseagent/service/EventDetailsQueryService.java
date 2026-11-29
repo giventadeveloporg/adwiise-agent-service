@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import tech.jhipster.service.QueryService;
 
 /**
@@ -224,6 +225,9 @@ public class EventDetailsQueryService extends QueryService<EventDetails> {
                             root -> root.join(EventDetails_.discountCodes, JoinType.LEFT).get(DiscountCode_.id)
                         )
                     );
+            }
+            if (criteria.getSearch() != null && StringUtils.hasText(criteria.getSearch().getContains())) {
+                specification = specification.and(AnyFieldSearch.anyFieldContains(criteria.getSearch().getContains(), "title", "caption"));
             }
         }
         return specification;

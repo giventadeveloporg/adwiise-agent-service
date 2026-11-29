@@ -80,6 +80,9 @@ public class TeamMemberCriteria implements Serializable, Criteria {
 
     private StringFilter instagramUrl;
 
+    /** Text matched against several fields at once ({@code search.contains}). */
+    private StringFilter search;
+
     private Boolean distinct;
 
     public TeamMemberCriteria() {}
@@ -117,6 +120,7 @@ public class TeamMemberCriteria implements Serializable, Criteria {
         this.preferredFoot = other.optionalPreferredFoot().map(StringFilter::copy).orElse(null);
         this.heightCm = other.optionalHeightCm().map(IntegerFilter::copy).orElse(null);
         this.instagramUrl = other.optionalInstagramUrl().map(StringFilter::copy).orElse(null);
+        this.search = other.search == null ? null : other.search.copy();
         this.distinct = other.distinct;
     }
 
@@ -752,6 +756,14 @@ public class TeamMemberCriteria implements Serializable, Criteria {
         this.distinct = distinct;
     }
 
+    public StringFilter getSearch() {
+        return search;
+    }
+
+    public void setSearch(StringFilter search) {
+        this.search = search;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -794,6 +806,7 @@ public class TeamMemberCriteria implements Serializable, Criteria {
             Objects.equals(preferredFoot, that.preferredFoot) &&
             Objects.equals(heightCm, that.heightCm) &&
             Objects.equals(instagramUrl, that.instagramUrl) &&
+            Objects.equals(search, that.search) &&
             Objects.equals(distinct, that.distinct)
         );
     }
@@ -833,6 +846,7 @@ public class TeamMemberCriteria implements Serializable, Criteria {
             preferredFoot,
             heightCm,
             instagramUrl,
+            search,
             distinct
         );
     }

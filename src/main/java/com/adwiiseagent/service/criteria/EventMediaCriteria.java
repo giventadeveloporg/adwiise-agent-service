@@ -100,6 +100,9 @@ public class EventMediaCriteria implements Serializable, Criteria {
 
     private LongFilter eventFocusGroupId;
 
+    /** Text matched against several fields at once ({@code search.contains}). */
+    private StringFilter search;
+
     private Boolean distinct;
 
     public EventMediaCriteria() {}
@@ -147,6 +150,7 @@ public class EventMediaCriteria implements Serializable, Criteria {
         this.priorityRanking = other.priorityRanking == null ? null : other.priorityRanking.copy();
         this.albumId = other.albumId == null ? null : other.albumId.copy();
         this.eventFocusGroupId = other.eventFocusGroupId == null ? null : other.eventFocusGroupId.copy();
+        this.search = other.search == null ? null : other.search.copy();
         this.distinct = other.distinct;
     }
 
@@ -768,6 +772,14 @@ public class EventMediaCriteria implements Serializable, Criteria {
         this.distinct = distinct;
     }
 
+    public StringFilter getSearch() {
+        return search;
+    }
+
+    public void setSearch(StringFilter search) {
+        this.search = search;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -817,6 +829,7 @@ public class EventMediaCriteria implements Serializable, Criteria {
             Objects.equals(priorityRanking, that.priorityRanking) &&
             Objects.equals(albumId, that.albumId) &&
             Objects.equals(eventFocusGroupId, that.eventFocusGroupId) &&
+            Objects.equals(search, that.search) &&
             Objects.equals(distinct, that.distinct)
         );
     }
@@ -862,6 +875,7 @@ public class EventMediaCriteria implements Serializable, Criteria {
             priorityRanking,
             albumId,
             eventFocusGroupId,
+            search,
             distinct
         );
     }

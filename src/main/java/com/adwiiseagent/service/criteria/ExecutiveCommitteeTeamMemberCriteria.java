@@ -60,6 +60,9 @@ public class ExecutiveCommitteeTeamMemberCriteria implements Serializable, Crite
 
     private StringFilter websiteUrl;
 
+    /** Text matched against several fields at once ({@code search.contains}). */
+    private StringFilter search;
+
     private Boolean distinct;
 
     public ExecutiveCommitteeTeamMemberCriteria() {}
@@ -84,6 +87,7 @@ public class ExecutiveCommitteeTeamMemberCriteria implements Serializable, Crite
         this.twitterUrl = other.optionalTwitterUrl().map(StringFilter::copy).orElse(null);
         this.priorityOrder = other.optionalPriorityOrder().map(IntegerFilter::copy).orElse(null);
         this.websiteUrl = other.optionalWebsiteUrl().map(StringFilter::copy).orElse(null);
+        this.search = other.search == null ? null : other.search.copy();
         this.distinct = other.distinct;
     }
 
@@ -472,6 +476,14 @@ public class ExecutiveCommitteeTeamMemberCriteria implements Serializable, Crite
         this.distinct = distinct;
     }
 
+    public StringFilter getSearch() {
+        return search;
+    }
+
+    public void setSearch(StringFilter search) {
+        this.search = search;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -501,6 +513,7 @@ public class ExecutiveCommitteeTeamMemberCriteria implements Serializable, Crite
             Objects.equals(twitterUrl, that.twitterUrl) &&
             Objects.equals(priorityOrder, that.priorityOrder) &&
             Objects.equals(websiteUrl, that.websiteUrl) &&
+            Objects.equals(search, that.search) &&
             Objects.equals(distinct, that.distinct)
         );
     }
@@ -527,6 +540,7 @@ public class ExecutiveCommitteeTeamMemberCriteria implements Serializable, Crite
             twitterUrl,
             priorityOrder,
             websiteUrl,
+            search,
             distinct
         );
     }

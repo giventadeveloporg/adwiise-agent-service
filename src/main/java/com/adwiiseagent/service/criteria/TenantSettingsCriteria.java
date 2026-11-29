@@ -161,6 +161,9 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
 
     private LongFilter tenantOrganizationId;
 
+    /** Text matched against several fields at once ({@code search.contains}). */
+    private StringFilter search;
+
     private Boolean distinct;
 
     public TenantSettingsCriteria() {}
@@ -234,6 +237,7 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
         this.createdAt = other.optionalCreatedAt().map(ZonedDateTimeFilter::copy).orElse(null);
         this.updatedAt = other.optionalUpdatedAt().map(ZonedDateTimeFilter::copy).orElse(null);
         this.tenantOrganizationId = other.optionalTenantOrganizationId().map(LongFilter::copy).orElse(null);
+        this.search = other.search == null ? null : other.search.copy();
         this.distinct = other.distinct;
     }
 
@@ -1553,6 +1557,14 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
         this.distinct = distinct;
     }
 
+    public StringFilter getSearch() {
+        return search;
+    }
+
+    public void setSearch(StringFilter search) {
+        this.search = search;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -1631,6 +1643,7 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
             Objects.equals(createdAt, that.createdAt) &&
             Objects.equals(updatedAt, that.updatedAt) &&
             Objects.equals(tenantOrganizationId, that.tenantOrganizationId) &&
+            Objects.equals(search, that.search) &&
             Objects.equals(distinct, that.distinct)
         );
     }
@@ -1706,6 +1719,7 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
             createdAt,
             updatedAt,
             tenantOrganizationId,
+            search,
             distinct
         );
     }

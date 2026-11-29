@@ -63,11 +63,11 @@ public class UserProfileServiceImpl implements UserProfileService {
 
         // Check if this is a new user (no ID) and if a user with the same tenantId and userId already exists
         // This prevents duplicate key constraint violations on the unique constraint ux_user_profile__tenant_user
-        if (userProfile.getId() == null && userProfile.getTenantId() != null && userProfile.getUserId() != null) {
-            Optional<UserProfile> existingUserProfile = userProfileRepository.findByUserIdAndTenantId(
-                userProfile.getUserId(),
-                userProfile.getTenantId()
-            );
+        // A null tenantId needs its own lookup: the unique constraint does not cover it.
+        if (userProfile.getId() == null && userProfile.getUserId() != null) {
+            Optional<UserProfile> existingUserProfile = userProfile.getTenantId() != null
+                ? userProfileRepository.findByUserIdAndTenantId(userProfile.getUserId(), userProfile.getTenantId())
+                : userProfileRepository.findFirstByUserIdAndTenantIdIsNullOrderByIdAsc(userProfile.getUserId());
             if (existingUserProfile.isPresent()) {
                 log.debug(
                     "Found existing UserProfile with tenantId={} and userId={}, updating instead of inserting",

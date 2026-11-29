@@ -94,6 +94,9 @@ public class EventDetailsCriteria implements Serializable, Criteria {
 
     private LongFilter discountCodesId;
 
+    /** Text matched against several fields at once ({@code search.contains}). */
+    private StringFilter search;
+
     private Boolean distinct;
 
     public EventDetailsCriteria() {}
@@ -136,6 +139,7 @@ public class EventDetailsCriteria implements Serializable, Criteria {
         this.createdById = other.createdById == null ? null : other.createdById.copy();
         this.eventTypeId = other.eventTypeId == null ? null : other.eventTypeId.copy();
         this.discountCodesId = other.discountCodesId == null ? null : other.discountCodesId.copy();
+        this.search = other.search == null ? null : other.search.copy();
         this.distinct = other.distinct;
     }
 
@@ -705,6 +709,14 @@ public class EventDetailsCriteria implements Serializable, Criteria {
         this.distinct = distinct;
     }
 
+    public StringFilter getSearch() {
+        return search;
+    }
+
+    public void setSearch(StringFilter search) {
+        this.search = search;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -749,6 +761,7 @@ public class EventDetailsCriteria implements Serializable, Criteria {
             Objects.equals(createdById, that.createdById) &&
             Objects.equals(eventTypeId, that.eventTypeId) &&
             Objects.equals(discountCodesId, that.discountCodesId) &&
+            Objects.equals(search, that.search) &&
             Objects.equals(distinct, that.distinct)
         );
     }
@@ -790,6 +803,7 @@ public class EventDetailsCriteria implements Serializable, Criteria {
             createdById,
             eventTypeId,
             discountCodesId,
+            search,
             distinct
         );
     }

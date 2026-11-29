@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import tech.jhipster.service.QueryService;
 
 /**
@@ -212,6 +213,19 @@ public class UserProfileQueryService extends QueryService<UserProfile> {
                         buildSpecification(
                             criteria.getUserSubscriptionId(),
                             root -> root.join(UserProfile_.userSubscription, JoinType.LEFT).get(UserSubscription_.id)
+                        )
+                    );
+            }
+            if (criteria.getSearch() != null && StringUtils.hasText(criteria.getSearch().getContains())) {
+                specification =
+                    specification.and(
+                        AnyFieldSearch.anyFieldContains(
+                            criteria.getSearch().getContains(),
+                            "firstName",
+                            "lastName",
+                            "email",
+                            "phone",
+                            "userId"
                         )
                     );
             }
