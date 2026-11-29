@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Per tenant ID (website) postal address on tenant_settings, next to phone_number and email.
+        Same column set and sizes as tenant_organization's address. Adds any missing columns,
+        widens state_province from 100 to 255, and replaces the old "DEPRECATED" comments.
+        Same SQL as adwiise-agent-database-repo SQLS/Current_Sqls/20261129_tenant_settings_address_fields.sql.
+    -->
+    <changeSet id="20261129120000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_settings"/>
+        </preConditions>
+        <sql><![CDATA[
+            ALTER TABLE public.tenant_settings
+                ADD COLUMN IF NOT EXISTS address_line_1 character varying(255),
+                ADD COLUMN IF NOT EXISTS address_line_2 character varying(255),
+                ADD COLUMN IF NOT EXISTS city character varying(255),
+                ADD COLUMN IF NOT EXISTS state_province character varying(255),
+                ADD COLUMN IF NOT EXISTS zip_code character varying(20),
+                ADD COLUMN IF NOT EXISTS country character varying(100);
+
+            ALTER TABLE public.tenant_settings
+                ALTER COLUMN state_province TYPE character varying(255);
+
+            COMMENT ON COLUMN public.tenant_settings.address_line_1 IS 'Primary street address line for this tenant ID (website). Organization address lives on tenant_organization.';
+            COMMENT ON COLUMN public.tenant_settings.address_line_2 IS 'Secondary address line (suite, unit, etc.) for this tenant ID.';
+            COMMENT ON COLUMN public.tenant_settings.city IS 'City or locality for this tenant ID.';
+            COMMENT ON COLUMN public.tenant_settings.state_province IS 'State, province, or region for this tenant ID.';
+            COMMENT ON COLUMN public.tenant_settings.zip_code IS 'ZIP or postal code for this tenant ID.';
+            COMMENT ON COLUMN public.tenant_settings.country IS 'Country name (free text) for this tenant ID.';
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

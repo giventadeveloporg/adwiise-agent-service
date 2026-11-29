@@ -155,8 +155,8 @@ public class TenantSettings implements Serializable {
     @Column(name = "country", length = 100)
     private String country;
 
-    @Size(max = 100)
-    @Column(name = "state_province", length = 100)
+    @Size(max = 255)
+    @Column(name = "state_province", length = 255)
     private String stateProvince;
 
     @Size(max = 255)

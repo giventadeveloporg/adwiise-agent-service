@@ -134,12 +134,41 @@ class TenantOrganizationAddressDescriptionResourceIT {
 
     @Test
     @Transactional
-    void patchTenantSettingsWithIdentityFieldsReturns400() throws Exception {
-        TenantSettings settings = persistTenantSettings("tenant_settings_identity_reject_001");
+    void patchTenantSettingsAddressFieldsSucceeds() throws Exception {
+        TenantSettings settings = persistTenantSettings("tenant_settings_address_001");
 
         TenantSettingsDTO patch = new TenantSettingsDTO();
         patch.setId(settings.getId());
         patch.setAddressLine1("123 Main Street");
+        patch.setAddressLine2("Suite 4");
+        patch.setCity("Edison");
+        patch.setStateProvince("New Jersey");
+        patch.setZipCode("08817");
+        patch.setCountry("United States");
+
+        mockMvc
+            .perform(
+                patch(SETTINGS_API_URL + "/{id}", settings.getId())
+                    .contentType("application/merge-patch+json")
+                    .content(TestUtil.convertObjectToJsonBytes(patch))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.addressLine1").value("123 Main Street"))
+            .andExpect(jsonPath("$.addressLine2").value("Suite 4"))
+            .andExpect(jsonPath("$.city").value("Edison"))
+            .andExpect(jsonPath("$.stateProvince").value("New Jersey"))
+            .andExpect(jsonPath("$.zipCode").value("08817"))
+            .andExpect(jsonPath("$.country").value("United States"));
+    }
+
+    @Test
+    @Transactional
+    void patchTenantSettingsWithDescriptionReturns400() throws Exception {
+        TenantSettings settings = persistTenantSettings("tenant_settings_identity_reject_001");
+
+        TenantSettingsDTO patch = new TenantSettingsDTO();
+        patch.setId(settings.getId());
+        patch.setDescription("Legacy description");
 
         mockMvc
             .perform(

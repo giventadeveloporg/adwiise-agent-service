@@ -1,6 +1,7 @@
 package com.adwiiseagent.service.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.adwiiseagent.errors.BadRequestAlertException;
@@ -88,13 +89,26 @@ class TenantSettingsHeroFieldsValidatorTest {
     }
 
     @Test
-    void rejectDeprecatedIdentityFieldWrites_rejectsAddressLine1() {
+    void rejectDeprecatedIdentityFieldWrites_rejectsDescription() {
         TenantSettingsDTO dto = new TenantSettingsDTO();
-        dto.setAddressLine1("123 Main Street");
+        dto.setDescription("Legacy description");
 
         assertThatThrownBy(() -> TenantSettingsHeroFieldsValidator.rejectDeprecatedIdentityFieldWrites(dto))
             .isInstanceOf(BadRequestAlertException.class)
             .hasMessageContaining("tenant-organization");
+    }
+
+    @Test
+    void rejectDeprecatedIdentityFieldWrites_allowsAddressFields() {
+        TenantSettingsDTO dto = new TenantSettingsDTO();
+        dto.setAddressLine1("123 Main Street");
+        dto.setAddressLine2("Suite 4");
+        dto.setCity("Edison");
+        dto.setStateProvince("NJ");
+        dto.setZipCode("08817");
+        dto.setCountry("USA");
+
+        assertThatCode(() -> TenantSettingsHeroFieldsValidator.rejectDeprecatedIdentityFieldWrites(dto)).doesNotThrowAnyException();
     }
 
     @Test

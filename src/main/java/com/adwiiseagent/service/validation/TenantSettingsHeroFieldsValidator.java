@@ -37,7 +37,7 @@ public final class TenantSettingsHeroFieldsValidator {
      * Apply create-time defaults and validate all hero fields present on the DTO.
      */
     public static final String IDENTITY_FIELDS_MOVED_MESSAGE =
-        "Identity fields moved to tenant-organization; use PATCH /api/tenant-organizations/{id}";
+        "Description moved to tenant-organization; use PATCH /api/tenant-organizations/{id}";
 
     public static void applyCreateDefaultsAndValidate(TenantSettingsDTO dto) {
         rejectDeprecatedIdentityFieldWrites(dto);
@@ -224,21 +224,14 @@ public final class TenantSettingsHeroFieldsValidator {
     }
 
     /**
-     * Reject writes of deprecated identity fields on tenant-settings (v2.0 — canonical on tenant-organization).
+     * Reject writes of the deprecated description on tenant-settings (v2.0 — canonical on tenant-organization).
+     * Address fields (addressLine1/2, city, stateProvince, zipCode, country) are per tenant ID and writable here.
      */
     public static void rejectDeprecatedIdentityFieldWrites(TenantSettingsDTO dto) {
         if (dto == null) {
             return;
         }
-        if (
-            dto.isDescriptionSet() ||
-            dto.isCitySet() ||
-            dto.isAddressLine1Set() ||
-            dto.isAddressLine2Set() ||
-            dto.isStateProvinceSet() ||
-            dto.isZipCodeSet() ||
-            dto.isCountrySet()
-        ) {
+        if (dto.isDescriptionSet()) {
             throw badRequest(IDENTITY_FIELDS_MOVED_MESSAGE, "identityFieldsMovedToTenantOrganization");
         }
     }

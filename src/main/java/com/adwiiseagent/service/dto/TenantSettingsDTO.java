@@ -94,11 +94,9 @@ public class TenantSettingsDTO implements Serializable {
     private String secondaryColor;
 
     @Size(max = 255)
-    @Schema(deprecated = true, description = "Deprecated v2.0 — use tenant-organization identity fields")
     private String addressLine1;
 
     @Size(max = 255)
-    @Schema(deprecated = true, description = "Deprecated v2.0 — use tenant-organization identity fields")
     private String addressLine2;
 
     @Size(max = TenantOrganizationProfileValidator.MAX_DESCRIPTION_LENGTH)
@@ -106,7 +104,6 @@ public class TenantSettingsDTO implements Serializable {
     private String description;
 
     @Size(max = 255)
-    @Schema(deprecated = true, description = "Deprecated v2.0 — use tenant-organization identity fields")
     private String city;
 
     @JsonIgnore
@@ -134,15 +131,12 @@ public class TenantSettingsDTO implements Serializable {
     private String phoneNumber;
 
     @Size(max = 20)
-    @Schema(deprecated = true, description = "Deprecated v2.0 — use tenant-organization identity fields")
     private String zipCode;
 
     @Size(max = 100)
-    @Schema(deprecated = true, description = "Deprecated v2.0 — use tenant-organization identity fields")
     private String country;
 
-    @Size(max = 100)
-    @Schema(deprecated = true, description = "Deprecated v2.0 — use tenant-organization identity fields")
+    @Size(max = 255)
     private String stateProvince;
 
     @Size(max = 255)

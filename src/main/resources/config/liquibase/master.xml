@@ -197,5 +197,6 @@
     <include file="config/liquibase/changelog/20261118220000_platform_billing_plan_retailer_type.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261121140000_image_text_source.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261127120000_tenant_suspension.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261129120000_tenant_settings_address_fields.xml" relativeToChangelogFile="false"/>
     <!-- jhipster-needle-liquibase-add-incremental-changelog - JHipster will add incremental liquibase changelogs here -->
 </databaseChangeLog>
