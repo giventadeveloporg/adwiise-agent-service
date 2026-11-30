@@ -273,6 +273,9 @@ public class TenantSettings implements Serializable {
     @Column(name = "show_profile_stats_section")
     private Boolean showProfileStatsSection;
 
+    @Column(name = "show_profile_booking_section")
+    private Boolean showProfileBookingSection;
+
     /** Header menu visibility (null = app default: ON for legacy items) */
     @Column(name = "show_header_home")
     private Boolean showHeaderHome;
@@ -326,6 +329,10 @@ public class TenantSettings implements Serializable {
     /** Header menu: Family (null = OFF) */
     @Column(name = "show_header_family")
     private Boolean showHeaderFamily;
+
+    /** Header menu: Book an appointment (null = OFF) */
+    @Column(name = "show_header_booking")
+    private Boolean showHeaderBooking;
 
     /** Header menu: featured tournament edition (null = OFF). Sports tenants. */
     @Column(name = "show_header_tournament")
@@ -810,6 +817,14 @@ public class TenantSettings implements Serializable {
         this.showProfileStatsSection = showProfileStatsSection;
     }
 
+    public Boolean getShowProfileBookingSection() {
+        return showProfileBookingSection;
+    }
+
+    public void setShowProfileBookingSection(Boolean showProfileBookingSection) {
+        this.showProfileBookingSection = showProfileBookingSection;
+    }
+
     public Boolean getShowHeaderHome() {
         return this.showHeaderHome;
     }
@@ -1003,6 +1018,14 @@ public class TenantSettings implements Serializable {
 
     public void setShowHeaderFamily(Boolean showHeaderFamily) {
         this.showHeaderFamily = showHeaderFamily;
+    }
+
+    public Boolean getShowHeaderBooking() {
+        return this.showHeaderBooking;
+    }
+
+    public void setShowHeaderBooking(Boolean showHeaderBooking) {
+        this.showHeaderBooking = showHeaderBooking;
     }
 
     public Boolean getShowHeaderTournament() {
@@ -1755,6 +1778,9 @@ public class TenantSettings implements Serializable {
         }
         if (this.showProfileStatsSection == null) {
             this.showProfileStatsSection = Boolean.FALSE;
+        }
+        if (this.showProfileBookingSection == null) {
+            this.showProfileBookingSection = Boolean.FALSE;
         }
     }
 

@@ -241,6 +241,8 @@ public class TenantSettingsDTO implements Serializable {
 
     private Boolean showProfileStatsSection;
 
+    private Boolean showProfileBookingSection;
+
     /** Header menu visibility (null = app default: ON for legacy items) */
     private Boolean showHeaderHome;
 
@@ -279,6 +281,9 @@ public class TenantSettingsDTO implements Serializable {
 
     /** Header menu: Family (null = OFF) */
     private Boolean showHeaderFamily;
+
+    /** Header menu: Book an appointment (null = OFF) */
+    private Boolean showHeaderBooking;
 
     /** Header menu: featured tournament edition (null = OFF). Sports tenants. */
     private Boolean showHeaderTournament;
@@ -976,6 +981,14 @@ public class TenantSettingsDTO implements Serializable {
         this.showProfileStatsSection = showProfileStatsSection;
     }
 
+    public Boolean getShowProfileBookingSection() {
+        return showProfileBookingSection;
+    }
+
+    public void setShowProfileBookingSection(Boolean showProfileBookingSection) {
+        this.showProfileBookingSection = showProfileBookingSection;
+    }
+
     public Boolean getShowHeaderHome() {
         return showHeaderHome;
     }
@@ -1094,6 +1107,14 @@ public class TenantSettingsDTO implements Serializable {
 
     public void setShowHeaderFamily(Boolean showHeaderFamily) {
         this.showHeaderFamily = showHeaderFamily;
+    }
+
+    public Boolean getShowHeaderBooking() {
+        return showHeaderBooking;
+    }
+
+    public void setShowHeaderBooking(Boolean showHeaderBooking) {
+        this.showHeaderBooking = showHeaderBooking;
     }
 
     public Boolean getShowHeaderTournament() {

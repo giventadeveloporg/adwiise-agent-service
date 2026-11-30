@@ -74,6 +74,9 @@ public class SecurityConfiguration {
                     .permitAll()
                     .requestMatchers(mvc.pattern("/api/webhooks/givebutter"))
                     .permitAll()
+                    // Calendly bookings: the signature is checked in CalendlyBookingService
+                    .requestMatchers(mvc.pattern("/api/webhooks/calendly/*"))
+                    .permitAll()
                     // Cron endpoints - authentication handled in controller (cron secret or JWT)
                     .requestMatchers(mvc.pattern("/api/cron/**"))
                     .permitAll()

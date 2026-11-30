@@ -106,6 +106,17 @@ public class PublicProfile implements Serializable {
     @Column(name = "booking_url", length = 1024)
     private String bookingUrl;
 
+    /** CALENDLY, CAL_COM, GOOGLE, MICROSOFT or OTHER; null is a plain link. */
+    @Size(max = 32)
+    @Column(name = "booking_provider", length = 32)
+    private String bookingProvider;
+
+    /** BUTTON, INLINE or POPUP. */
+    @NotNull
+    @Size(max = 16)
+    @Column(name = "booking_display_mode", length = 16, nullable = false)
+    private String bookingDisplayMode = "BUTTON";
+
     @Size(max = 255)
     @Column(name = "meta_title", length = 255)
     private String metaTitle;
@@ -301,6 +312,22 @@ public class PublicProfile implements Serializable {
 
     public void setBookingUrl(String bookingUrl) {
         this.bookingUrl = bookingUrl;
+    }
+
+    public String getBookingProvider() {
+        return bookingProvider;
+    }
+
+    public void setBookingProvider(String bookingProvider) {
+        this.bookingProvider = bookingProvider;
+    }
+
+    public String getBookingDisplayMode() {
+        return bookingDisplayMode;
+    }
+
+    public void setBookingDisplayMode(String bookingDisplayMode) {
+        this.bookingDisplayMode = bookingDisplayMode;
     }
 
     public String getMetaTitle() {

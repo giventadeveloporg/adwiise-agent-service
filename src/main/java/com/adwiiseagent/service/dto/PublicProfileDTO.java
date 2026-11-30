@@ -70,6 +70,14 @@ public class PublicProfileDTO implements Serializable {
     @Size(max = 1024)
     private String bookingUrl;
 
+    /** CALENDLY, CAL_COM, GOOGLE, MICROSOFT or OTHER. Empty clears it; null with a Calendly or Cal.com URL is detected. */
+    @Size(max = 32)
+    private String bookingProvider;
+
+    /** BUTTON, INLINE or POPUP. Null keeps the stored value (BUTTON for a new profile). */
+    @Size(max = 16)
+    private String bookingDisplayMode;
+
     @Size(max = 255)
     private String metaTitle;
 
@@ -256,6 +264,22 @@ public class PublicProfileDTO implements Serializable {
 
     public void setBookingUrl(String bookingUrl) {
         this.bookingUrl = bookingUrl;
+    }
+
+    public String getBookingProvider() {
+        return bookingProvider;
+    }
+
+    public void setBookingProvider(String bookingProvider) {
+        this.bookingProvider = bookingProvider;
+    }
+
+    public String getBookingDisplayMode() {
+        return bookingDisplayMode;
+    }
+
+    public void setBookingDisplayMode(String bookingDisplayMode) {
+        this.bookingDisplayMode = bookingDisplayMode;
     }
 
     public String getMetaTitle() {

@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Appointment booking with the owner of a personal profile site (the owner's own Calendly account):
+        public_profile.booking_provider / booking_display_mode, tenant_settings booking switches,
+        profile_booking_integration, profile_appointment, and audience source BOOKING.
+        Same SQL as adwiise-agent-database-repo SQLS/migrations/20261130120000_profile_appointment_booking.sql,
+        matching SQLS/Current_Sqls/adwiise_agent_Latest_Schema.sql. Safe to run on a database that already has it.
+    -->
+    <changeSet id="20261130120000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="public_profile"/>
+            <tableExists tableName="profile_service"/>
+            <tableExists tableName="profile_audience_contact"/>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+
+-- 1. Booking settings on the profile and the homepage / header switches
+ALTER TABLE public.public_profile
+    ADD COLUMN IF NOT EXISTS booking_provider character varying(32),
+    ADD COLUMN IF NOT EXISTS booking_display_mode character varying(16) DEFAULT 'BUTTON' NOT NULL;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_public_profile__booking_provider') THEN
+        ALTER TABLE public.public_profile
+            ADD CONSTRAINT chk_public_profile__booking_provider CHECK (booking_provider IS NULL OR booking_provider IN ('CALENDLY', 'CAL_COM', 'GOOGLE', 'MICROSOFT', 'OTHER'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_public_profile__booking_display_mode') THEN
+        ALTER TABLE public.public_profile
+            ADD CONSTRAINT chk_public_profile__booking_display_mode CHECK (booking_display_mode IN ('BUTTON', 'INLINE', 'POPUP'));
+    END IF;
+END $$;
+COMMENT ON COLUMN public.public_profile.booking_provider IS 'Who hosts booking_url: CALENDLY, CAL_COM, GOOGLE, MICROSOFT or OTHER. Null is a plain link. Picks the embed script on the site.';
+COMMENT ON COLUMN public.public_profile.booking_display_mode IS 'BUTTON opens booking_url, INLINE shows the calendar in the page, POPUP opens it over the page (CALENDLY and CAL_COM only; others fall back to BUTTON).';
+
+-- Existing Calendly links become CALENDLY so the site can embed them.
+UPDATE public.public_profile
+   SET booking_provider = 'CALENDLY'
+ WHERE booking_provider IS NULL
+   AND booking_url ILIKE '%calendly.com/%';
+
+ALTER TABLE public.tenant_settings
+    ADD COLUMN IF NOT EXISTS show_profile_booking_section boolean DEFAULT false NOT NULL,
+    ADD COLUMN IF NOT EXISTS show_header_booking boolean;
+COMMENT ON COLUMN public.tenant_settings.show_profile_booking_section IS 'When true and public_profile.booking_url is set, homepage shows the Book an appointment section (inline, popup or button per public_profile.booking_display_mode).';
+COMMENT ON COLUMN public.tenant_settings.show_header_booking IS 'When true, public header shows Book (opens the booking section or booking_url). Null uses app default OFF.';
+
+-- 2. Bookers join the owner's audience list
+ALTER TABLE public.profile_audience_contact DROP CONSTRAINT IF EXISTS chk_profile_audience_contact__source;
+ALTER TABLE public.profile_audience_contact
+    ADD CONSTRAINT chk_profile_audience_contact__source CHECK (
+        source IN ('SUBSCRIBE_FORM', 'CONTACT_FORM', 'CSV_IMPORT', 'GATED_DOWNLOAD', 'ADMIN_MANUAL', 'BOOKING')
+    );
+
+-- 3. The owner's Calendly connection
+CREATE SEQUENCE IF NOT EXISTS public.profile_booking_integration_id_seq INCREMENT BY 1 NO MINVALUE NO MAXVALUE START WITH 1 CACHE 1;
+
+CREATE TABLE IF NOT EXISTS public.profile_booking_integration (
+    id bigint DEFAULT nextval('public.profile_booking_integration_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    public_profile_id bigint NOT NULL,
+    provider character varying(32) DEFAULT 'CALENDLY' NOT NULL,
+    status character varying(32) DEFAULT 'CONNECTED' NOT NULL,
+    account_email character varying(255),
+    account_time_zone character varying(64),
+    external_user_uri character varying(1024),
+    external_organization_uri character varying(1024),
+    webhook_subscription_uri character varying(1024),
+    webhook_signing_key_encrypted text,
+    access_token_encrypted text,
+    last_synced_at timestamp with time zone,
+    last_error character varying(1000),
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT profile_booking_integration_pkey PRIMARY KEY (id),
+    CONSTRAINT ux_profile_booking_integration__tenant_provider UNIQUE (tenant_id, provider),
+    CONSTRAINT chk_profile_booking_integration__provider CHECK (provider IN ('CALENDLY')),
+    CONSTRAINT chk_profile_booking_integration__status CHECK (status IN ('CONNECTED', 'ERROR', 'DISCONNECTED')),
+    CONSTRAINT fk_profile_booking_integration__tenant_id FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_profile_booking_integration__public_profile_id FOREIGN KEY (public_profile_id) REFERENCES public.public_profile(id) ON DELETE CASCADE
+);
+COMMENT ON TABLE public.profile_booking_integration IS 'The site owner''s own Calendly account, connected once with a personal access token so bookings are copied into profile_appointment. Optional: without it the site still shows the booking page.';
+COMMENT ON COLUMN public.profile_booking_integration.access_token_encrypted IS 'Calendly personal access token, encrypted by the service. Never returned by the API.';
+COMMENT ON COLUMN public.profile_booking_integration.webhook_signing_key_encrypted IS 'Random key the service gave Calendly when it created the webhook subscription. Verifies the Calendly-Webhook-Signature header.';
+COMMENT ON COLUMN public.profile_booking_integration.status IS 'CONNECTED, ERROR (token refused or sync failing, see last_error) or DISCONNECTED.';
+DROP TRIGGER IF EXISTS trg_profile_booking_integration_updated_at ON public.profile_booking_integration;
+CREATE TRIGGER trg_profile_booking_integration_updated_at
+    BEFORE UPDATE ON public.profile_booking_integration
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+-- 4. Appointments
+CREATE SEQUENCE IF NOT EXISTS public.profile_appointment_id_seq INCREMENT BY 1 NO MINVALUE NO MAXVALUE START WITH 1 CACHE 1;
+
+CREATE TABLE IF NOT EXISTS public.profile_appointment (
+    id bigint DEFAULT nextval('public.profile_appointment_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    public_profile_id bigint NOT NULL,
+    profile_service_id bigint,
+    audience_contact_id bigint,
+    source character varying(32) NOT NULL,
+    status character varying(32) DEFAULT 'SCHEDULED' NOT NULL,
+    external_event_uri character varying(1024),
+    external_invitee_uri character varying(1024),
+    event_type_uri character varying(1024),
+    event_type_name character varying(255),
+    invitee_name character varying(255),
+    invitee_email character varying(255) NOT NULL,
+    invitee_phone character varying(64),
+    start_at timestamp with time zone NOT NULL,
+    end_at timestamp with time zone NOT NULL,
+    invitee_time_zone character varying(64),
+    location_type character varying(32),
+    location_value character varying(1024),
+    answers_json text,
+    cancel_reason character varying(1000),
+    cancelled_at timestamp with time zone,
+    reschedule_url character varying(1024),
+    cancel_url character varying(1024),
+    owner_notes character varying(2000),
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT profile_appointment_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_profile_appointment__source CHECK (source IN ('CALENDLY', 'ADMIN_MANUAL')),
+    CONSTRAINT chk_profile_appointment__status CHECK (status IN ('SCHEDULED', 'RESCHEDULED', 'CANCELLED', 'COMPLETED', 'NO_SHOW')),
+    CONSTRAINT fk_profile_appointment__tenant_id FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_profile_appointment__public_profile_id FOREIGN KEY (public_profile_id) REFERENCES public.public_profile(id) ON DELETE CASCADE,
+    CONSTRAINT fk_profile_appointment__profile_service_id FOREIGN KEY (profile_service_id) REFERENCES public.profile_service(id) ON DELETE SET NULL,
+    CONSTRAINT fk_profile_appointment__audience_contact_id FOREIGN KEY (audience_contact_id) REFERENCES public.profile_audience_contact(id) ON DELETE SET NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_profile_appointment__source_invitee
+    ON public.profile_appointment (source, external_invitee_uri) WHERE external_invitee_uri IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_profile_appointment_tenant_start
+    ON public.profile_appointment (tenant_id, start_at);
+COMMENT ON TABLE public.profile_appointment IS 'Appointments booked with the owner of a PERSONAL_PROFILE / HYBRID site. CALENDLY rows come from the owner''s Calendly webhook and the nightly reconcile; ADMIN_MANUAL rows are typed in the admin.';
+COMMENT ON COLUMN public.profile_appointment.external_invitee_uri IS 'Calendly invitee URI. Unique per source, so webhook retries and the reconcile job update the same row.';
+COMMENT ON COLUMN public.profile_appointment.event_type_uri IS 'Calendly event type URI. Its scheduling page URL is matched to profile_service.cta_url to fill profile_service_id.';
+COMMENT ON COLUMN public.profile_appointment.status IS 'SCHEDULED, RESCHEDULED (replaced by a new row), CANCELLED, COMPLETED (end time passed) or NO_SHOW (marked by the owner).';
+COMMENT ON COLUMN public.profile_appointment.answers_json IS 'Booking form answers as JSON [{"question":"...","answer":"..."}].';
+DROP TRIGGER IF EXISTS trg_profile_appointment_updated_at ON public.profile_appointment;
+CREATE TRIGGER trg_profile_appointment_updated_at
+    BEFORE UPDATE ON public.profile_appointment
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+SELECT setval('public.profile_booking_integration_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM public.profile_booking_integration), 1), 1), true);
+SELECT setval('public.profile_appointment_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM public.profile_appointment), 1), 1), true);
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

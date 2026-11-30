@@ -356,6 +356,14 @@ batch-jobs:
       base-url: ${BATCH_JOBS_AUTH_BASE_URL:http://localhost:8080}
 
 # ===================================================================
+# Appointment booking on personal profile sites (owner's own Calendly)
+# ===================================================================
+profile-booking:
+  # Public https base URL of this service; Calendly posts bookings to <base>/api/webhooks/calendly/<id>.
+  webhook-base-url: ${PROFILE_BOOKING_WEBHOOK_BASE_URL:http://localhost:8080}
+  calendly-api-base-url: ${CALENDLY_API_BASE_URL:https://api.calendly.com}
+
+# ===================================================================
 # Cache Configuration - Unified for all profiles
 # ===================================================================
 # Primary cache: Caffeine (fast in-memory cache) - configured in spring.cache above

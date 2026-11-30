@@ -6,4 +6,5 @@ public enum ProfileAudienceContactSource {
     CSV_IMPORT,
     GATED_DOWNLOAD,
     ADMIN_MANUAL,
+    BOOKING,
 }
