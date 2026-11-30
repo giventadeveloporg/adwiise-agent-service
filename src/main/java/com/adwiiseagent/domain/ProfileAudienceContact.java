@@ -55,8 +55,9 @@ public class ProfileAudienceContact implements Serializable {
     @Column(name = "opt_in_status", length = 32, nullable = false)
     private ProfileAudienceContactOptInStatus optInStatus = ProfileAudienceContactOptInStatus.OPTED_IN;
 
-    @Size(max = 64)
-    @Column(name = "unsubscribe_token", length = 64)
+    /** Signed token from EmailSubscriptionTokenService (a JWT, a few hundred characters). */
+    @Size(max = 1024)
+    @Column(name = "unsubscribe_token", length = 1024)
     private String unsubscribeToken;
 
     @Size(max = 500)

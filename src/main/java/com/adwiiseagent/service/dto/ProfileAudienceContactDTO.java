@@ -35,7 +35,7 @@ public class ProfileAudienceContactDTO implements Serializable {
     @NotNull
     private ProfileAudienceContactOptInStatus optInStatus;
 
-    @Size(max = 64)
+    @Size(max = 1024)
     private String unsubscribeToken;
 
     @Size(max = 500)

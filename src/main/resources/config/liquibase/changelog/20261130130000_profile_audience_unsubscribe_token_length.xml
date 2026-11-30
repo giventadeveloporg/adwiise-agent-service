@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        profile_audience_contact.unsubscribe_token was varchar(64) but holds a JWT from EmailSubscriptionTokenService,
+        so new audience contacts failed to save. Same SQL as adwiise-agent-database-repo
+        SQLS/migrations/20261130130000_profile_audience_unsubscribe_token_length.sql. Safe to run twice.
+    -->
+    <changeSet id="20261130130000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="profile_audience_contact"/>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE public.profile_audience_contact
+    ALTER COLUMN unsubscribe_token TYPE character varying(1024);
+
+COMMENT ON COLUMN public.profile_audience_contact.unsubscribe_token IS 'Signed unsubscribe token (JWT from EmailSubscriptionTokenService), matched on unsubscribe.';
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

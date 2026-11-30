@@ -13,6 +13,7 @@ import com.adwiiseagent.repository.ProfileAudienceContactRepository;
 import com.adwiiseagent.repository.ProfileBookingIntegrationRepository;
 import com.adwiiseagent.repository.ProfileServiceRepository;
 import com.adwiiseagent.repository.PublicProfileRepository;
+import com.adwiiseagent.service.EmailSubscriptionTokenService;
 import com.adwiiseagent.service.booking.CalendlyApiClient.CalendlyApiException;
 import com.adwiiseagent.service.dto.ProfileBookingIntegrationDTO;
 import com.adwiiseagent.service.mapper.ProfileBookingIntegrationMapper;
@@ -64,6 +65,7 @@ public class CalendlyBookingService {
     private final PublicProfileRepository publicProfileRepository;
     private final ProfileServiceRepository profileServiceRepository;
     private final ProfileAudienceContactRepository audienceContactRepository;
+    private final EmailSubscriptionTokenService emailSubscriptionTokenService;
     private final PaymentCredentialEncryptionService encryptionService;
     private final CalendlyApiClient calendly;
     private final AppointmentNotificationSender notificationSender;
@@ -78,6 +80,7 @@ public class CalendlyBookingService {
         PublicProfileRepository publicProfileRepository,
         ProfileServiceRepository profileServiceRepository,
         ProfileAudienceContactRepository audienceContactRepository,
+        EmailSubscriptionTokenService emailSubscriptionTokenService,
         PaymentCredentialEncryptionService encryptionService,
         CalendlyApiClient calendly,
         AppointmentNotificationSender notificationSender,
@@ -90,6 +93,7 @@ public class CalendlyBookingService {
         this.publicProfileRepository = publicProfileRepository;
         this.profileServiceRepository = profileServiceRepository;
         this.audienceContactRepository = audienceContactRepository;
+        this.emailSubscriptionTokenService = emailSubscriptionTokenService;
         this.encryptionService = encryptionService;
         this.calendly = calendly;
         this.notificationSender = notificationSender;
@@ -478,6 +482,7 @@ public class CalendlyBookingService {
         }
         contact.setSource(ProfileAudienceContactSource.BOOKING);
         contact.setOptInStatus(ProfileAudienceContactOptInStatus.PENDING);
+        contact.setUnsubscribeToken(emailSubscriptionTokenService.generateEmailSubscriptionToken(email, integration.getTenantId()));
         contact.setCreatedAt(now);
         contact.setUpdatedAt(now);
         return audienceContactRepository.save(contact).getId();
