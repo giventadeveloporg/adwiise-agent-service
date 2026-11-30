@@ -203,6 +203,33 @@ jobs:
           mv task-definition-batch.json task-definition.json
           echo "Synced BATCH_JOBS_* from GitHub environment variables into container '$CONTAINER_NAME'."
 
+      # Public https base URL Calendly posts appointment bookings to (<base>/api/webhooks/calendly/<id>).
+      - name: Sync profile booking webhook URL into ECS task definition
+        env:
+          PROFILE_BOOKING_WEBHOOK_BASE_URL: ${{ vars.PROFILE_BOOKING_WEBHOOK_BASE_URL }}
+          CONTAINER_NAME: ${{ env.CONTAINER_NAME }}
+        run: |
+          jq --arg container "$CONTAINER_NAME" \
+             --arg url "${PROFILE_BOOKING_WEBHOOK_BASE_URL:-}" \
+             '
+             .containerDefinitions = [
+               .containerDefinitions[] |
+               if .name == $container then
+                 .environment = (
+                   ((.environment // []) | map(select(.name != "PROFILE_BOOKING_WEBHOOK_BASE_URL"))) +
+                   (if ($url | length) > 0 then [{"name": "PROFILE_BOOKING_WEBHOOK_BASE_URL", "value": $url}] else [] end)
+                 )
+               else .
+               end
+             ]
+             ' task-definition.json > task-definition-booking.json
+          mv task-definition-booking.json task-definition.json
+          if [ -n "${PROFILE_BOOKING_WEBHOOK_BASE_URL:-}" ]; then
+            echo "Synced PROFILE_BOOKING_WEBHOOK_BASE_URL from GitHub environment variables into container '$CONTAINER_NAME'."
+          else
+            echo "PROFILE_BOOKING_WEBHOOK_BASE_URL not set in GitHub environment; Calendly webhooks will point at localhost."
+          fi
+
       - name: Fill in the new image ID in the Amazon ECS task definition
         id: task-def
         uses: aws-actions/amazon-ecs-render-task-definition@v1
