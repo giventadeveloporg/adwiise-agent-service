@@ -12,6 +12,7 @@ import com.adwiiseagent.service.dto.TenantSettingsDTO;
 import com.adwiiseagent.service.mapper.TenantSettingsMapper;
 import com.adwiiseagent.service.validation.TenantSettingsAdsenseFieldsValidator;
 import com.adwiiseagent.service.validation.TenantSettingsHeroFieldsValidator;
+import com.adwiiseagent.service.whatsapp.TenantWhatsAppCredentials;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.ZonedDateTime;
@@ -44,13 +45,16 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
 
     private final EntityManager entityManager;
 
+    private final TenantWhatsAppCredentials tenantWhatsAppCredentials;
+
     public TenantSettingsServiceImpl(
         TenantSettingsRepository tenantSettingsRepository,
         TenantSettingsMapper tenantSettingsMapper,
         S3Service s3Service,
         TenantSettingsCacheInvalidation tenantSettingsCacheInvalidation,
         TenantOrganizationRepository tenantOrganizationRepository,
-        EntityManager entityManager
+        EntityManager entityManager,
+        TenantWhatsAppCredentials tenantWhatsAppCredentials
     ) {
         this.tenantSettingsRepository = tenantSettingsRepository;
         this.tenantSettingsMapper = tenantSettingsMapper;
@@ -58,6 +62,7 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
         this.tenantSettingsCacheInvalidation = tenantSettingsCacheInvalidation;
         this.tenantOrganizationRepository = tenantOrganizationRepository;
         this.entityManager = entityManager;
+        this.tenantWhatsAppCredentials = tenantWhatsAppCredentials;
     }
 
     @Override
@@ -66,6 +71,7 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
         TenantSettingsHeroFieldsValidator.applyCreateDefaultsAndValidate(tenantSettingsDTO);
         TenantSettingsAdsenseFieldsValidator.applyCreateDefaultsAndValidate(tenantSettingsDTO);
         TenantSettings tenantSettings = tenantSettingsMapper.toEntity(tenantSettingsDTO);
+        applyWhatsAppCredentials(tenantSettings, tenantSettingsDTO);
         requireOrganization(tenantSettings.getTenantOrganization());
         tenantSettings = tenantSettingsRepository.save(tenantSettings);
         tenantSettingsCacheInvalidation.evictForTenantSettingsId(tenantSettings.getId());
@@ -85,12 +91,23 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
         String previousTenantId = tenantSettings.getTenantId();
         validateTenantIdRename(previousTenantId, tenantSettingsDTO.getTenantId());
         tenantSettingsMapper.partialUpdate(tenantSettings, tenantSettingsDTO);
+        applyWhatsAppCredentials(tenantSettings, tenantSettingsDTO);
         requireOrganization(tenantSettings.getTenantOrganization());
         propagateTenantIdRename(previousTenantId, tenantSettings.getTenantId());
         normalizeRequiredFieldsBeforePersist(tenantSettings);
         tenantSettings = tenantSettingsRepository.save(tenantSettings);
         tenantSettingsCacheInvalidation.evictForTenantSettingsId(tenantSettings.getId());
         return tenantSettingsMapper.toDto(tenantSettings);
+    }
+
+    /** Encrypts a new Twilio auth token (the mapper never copies it) and normalizes the WhatsApp sender mode. */
+    private void applyWhatsAppCredentials(TenantSettings settings, TenantSettingsDTO dto) {
+        try {
+            tenantWhatsAppCredentials.applySenderMode(settings, dto.getWhatsappSenderMode());
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestAlertException(e.getMessage(), "tenantSettings", "whatsappsendermode");
+        }
+        tenantWhatsAppCredentials.applyNewAuthToken(settings, dto.getTwilioAuthToken());
     }
 
     @Override
@@ -105,6 +122,7 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
                 String previousTenantId = existingTenantSettings.getTenantId();
                 validateTenantIdRename(previousTenantId, tenantSettingsDTO.getTenantId());
                 tenantSettingsMapper.partialUpdate(existingTenantSettings, tenantSettingsDTO);
+                applyWhatsAppCredentials(existingTenantSettings, tenantSettingsDTO);
                 requireOrganization(existingTenantSettings.getTenantOrganization());
                 propagateTenantIdRename(previousTenantId, existingTenantSettings.getTenantId());
                 normalizeRequiredFieldsBeforePersist(existingTenantSettings);

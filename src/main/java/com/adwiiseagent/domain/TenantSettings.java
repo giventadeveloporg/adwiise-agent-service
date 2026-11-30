@@ -99,6 +99,19 @@ public class TenantSettings implements Serializable {
     @Column(name = "twilio_whatsapp_from", length = 50)
     private String twilioWhatsappFrom;
 
+    /** Tenant Twilio auth token, AES-256-GCM encrypted. Never mapped to the DTO. */
+    @Column(name = "twilio_auth_token_encrypted", columnDefinition = "text")
+    private String twilioAuthTokenEncrypted;
+
+    /** PLATFORM = shared platform WhatsApp sender, TENANT = tenant's own Twilio account. */
+    @NotNull
+    @Size(max = 20)
+    @Column(name = "whatsapp_sender_mode", length = 20, nullable = false)
+    private String whatsappSenderMode = "PLATFORM";
+
+    @Column(name = "whatsapp_credentials_verified_at")
+    private ZonedDateTime whatsappCredentialsVerifiedAt;
+
     @Size(max = 1048)
     @Column(name = "whatsapp_webhook_url", length = 1048)
     private String whatsappWebhookUrl;
@@ -1248,6 +1261,30 @@ public class TenantSettings implements Serializable {
 
     public void setTwilioAuthToken(String twilioAuthToken) {
         this.twilioAuthToken = twilioAuthToken;
+    }
+
+    public String getTwilioAuthTokenEncrypted() {
+        return this.twilioAuthTokenEncrypted;
+    }
+
+    public void setTwilioAuthTokenEncrypted(String twilioAuthTokenEncrypted) {
+        this.twilioAuthTokenEncrypted = twilioAuthTokenEncrypted;
+    }
+
+    public String getWhatsappSenderMode() {
+        return this.whatsappSenderMode;
+    }
+
+    public void setWhatsappSenderMode(String whatsappSenderMode) {
+        this.whatsappSenderMode = whatsappSenderMode;
+    }
+
+    public ZonedDateTime getWhatsappCredentialsVerifiedAt() {
+        return this.whatsappCredentialsVerifiedAt;
+    }
+
+    public void setWhatsappCredentialsVerifiedAt(ZonedDateTime whatsappCredentialsVerifiedAt) {
+        this.whatsappCredentialsVerifiedAt = whatsappCredentialsVerifiedAt;
     }
 
     public String getTwilioWhatsappFrom() {

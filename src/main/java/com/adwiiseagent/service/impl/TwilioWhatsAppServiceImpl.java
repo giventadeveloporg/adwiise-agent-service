@@ -10,6 +10,7 @@ import com.adwiiseagent.service.TwilioWhatsAppService;
 import com.adwiiseagent.service.WhatsAppLogService;
 import com.adwiiseagent.service.cache.TenantSettingsCacheInvalidation;
 import com.adwiiseagent.service.dto.*;
+import com.adwiiseagent.service.whatsapp.TenantWhatsAppCredentials;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.twilio.exception.ApiException;
 import com.twilio.http.TwilioRestClient;
@@ -47,6 +48,7 @@ public class TwilioWhatsAppServiceImpl implements TwilioWhatsAppService {
     private final RateLimitService rateLimitService;
     private final WhatsAppLogRepository whatsAppLogRepository;
     private final CommunicationCampaignRepository communicationCampaignRepository;
+    private final TenantWhatsAppCredentials tenantWhatsAppCredentials;
 
     /** One bulk campaign at a time, one message at a time, so Twilio's per-sender rate is respected. */
     private final ExecutorService bulkExecutor = Executors.newSingleThreadExecutor(r -> {
@@ -83,7 +85,8 @@ public class TwilioWhatsAppServiceImpl implements TwilioWhatsAppService {
         ObjectMapper objectMapper,
         RateLimitService rateLimitService,
         WhatsAppLogRepository whatsAppLogRepository,
-        CommunicationCampaignRepository communicationCampaignRepository
+        CommunicationCampaignRepository communicationCampaignRepository,
+        TenantWhatsAppCredentials tenantWhatsAppCredentials
     ) {
         this.tenantSettingsRepository = tenantSettingsRepository;
         this.tenantSettingsCacheInvalidation = tenantSettingsCacheInvalidation;
@@ -92,6 +95,7 @@ public class TwilioWhatsAppServiceImpl implements TwilioWhatsAppService {
         this.rateLimitService = rateLimitService;
         this.whatsAppLogRepository = whatsAppLogRepository;
         this.communicationCampaignRepository = communicationCampaignRepository;
+        this.tenantWhatsAppCredentials = tenantWhatsAppCredentials;
     }
 
     @Override
@@ -480,13 +484,14 @@ public class TwilioWhatsAppServiceImpl implements TwilioWhatsAppService {
             throw new RuntimeException("WhatsApp integration not enabled for tenant: " + tenantId);
         }
 
-        if (tenantSettings.getTwilioAccountSid() == null || tenantSettings.getTwilioAuthToken() == null) {
+        String authToken = tenantWhatsAppCredentials.authToken(tenantSettings);
+        if (tenantSettings.getTwilioAccountSid() == null || authToken == null) {
             throw new RuntimeException("Twilio credentials not configured for tenant: " + tenantId);
         }
 
         TwilioCredentialsDTO credentials = new TwilioCredentialsDTO();
         credentials.setAccountSid(tenantSettings.getTwilioAccountSid());
-        credentials.setAuthToken(tenantSettings.getTwilioAuthToken());
+        credentials.setAuthToken(authToken); // write-only in JSON: never returned by the API
         credentials.setWhatsappFrom(tenantSettings.getTwilioWhatsappFrom());
         credentials.setWebhookUrl(tenantSettings.getWhatsappWebhookUrl());
         credentials.setWebhookToken(tenantSettings.getWhatsappWebhookToken());
@@ -503,11 +508,9 @@ public class TwilioWhatsAppServiceImpl implements TwilioWhatsAppService {
             .findByTenantId(tenantId)
             .orElseThrow(() -> new RuntimeException("Tenant not found: " + tenantId));
 
-        // Note: In a real implementation, you would encrypt the credentials before
-        // storing
-        // For now, storing as-is (should be encrypted in production)
         tenantSettings.setTwilioAccountSid(credentials.getAccountSid());
-        tenantSettings.setTwilioAuthToken(credentials.getAuthToken());
+        tenantWhatsAppCredentials.applyNewAuthToken(tenantSettings, credentials.getAuthToken());
+        tenantSettings.setWhatsappSenderMode(TenantWhatsAppCredentials.MODE_TENANT);
         tenantSettings.setTwilioWhatsappFrom(credentials.getWhatsappFrom());
         tenantSettings.setWhatsappWebhookUrl(credentials.getWebhookUrl());
         tenantSettings.setWhatsappWebhookToken(credentials.getWebhookToken());
@@ -519,8 +522,12 @@ public class TwilioWhatsAppServiceImpl implements TwilioWhatsAppService {
         LOG.info("Stored credentials for tenant: {}", tenantId);
     }
 
+    /**
+     * Checks the Twilio account the tenant sends with is active and its WhatsApp number is an Online sender
+     * on that account. For a tenant using its own account, a success is saved as whatsapp_credentials_verified_at.
+     */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public ConnectionTestResultDTO testConnection(String tenantId) {
         LOG.debug("Testing Twilio connection for tenant: {}", tenantId);
         ConnectionTestResultDTO result;
@@ -529,18 +536,37 @@ public class TwilioWhatsAppServiceImpl implements TwilioWhatsAppService {
             Account account = Account.fetcher(credentials.accountSid).fetch(credentials.client);
             boolean active = account.getStatus() == Account.Status.ACTIVE;
             boolean sandbox = credentials.whatsappFrom.endsWith(TWILIO_SANDBOX_NUMBER);
-            String source = "PLATFORM".equals(credentials.source) ? "the platform Twilio account" : "this tenant's Twilio account";
-            result =
-                new ConnectionTestResultDTO(
-                    active,
-                    active
-                        ? "Connected to " + source + (sandbox ? " (Twilio sandbox: recipients must join it first)" : "")
-                        : "Twilio account is " + account.getStatus()
-                );
+            String senderStatus = sandbox ? "SANDBOX" : whatsappSenderStatus(credentials);
+            boolean senderOk = sandbox || "ONLINE".equals(senderStatus) || "UNKNOWN".equals(senderStatus);
+            String source = "PLATFORM".equals(credentials.source)
+                ? "the shared platform Twilio account"
+                : "this tenant's own Twilio account";
+            String number = credentials.whatsappFrom.replace("whatsapp:", "");
+            String message;
+            if (!active) {
+                message = "Twilio account is " + account.getStatus();
+            } else if (!senderOk) {
+                message =
+                    "NOT_FOUND".equals(senderStatus)
+                        ? "Connected to " + source + ", but " + number + " is not a WhatsApp sender on that account"
+                        : "Connected to " + source + ", but WhatsApp sender " + number + " is " + senderStatus;
+            } else {
+                message = "Connected to " + source + (sandbox ? " (Twilio sandbox: recipients must join it first)" : "");
+            }
+            result = new ConnectionTestResultDTO(active && senderOk, message);
             result.setAccountSid(maskSid(credentials.accountSid));
             result.setWhatsappFrom(credentials.whatsappFrom);
             // errorCode doubles as the credential source on success: TENANT, PLATFORM, or PLATFORM_SANDBOX.
             result.setErrorCode(credentials.source + (sandbox ? "_SANDBOX" : ""));
+            if (active && senderOk && "TENANT".equals(credentials.source)) {
+                tenantSettingsRepository
+                    .findByTenantId(tenantId)
+                    .ifPresent(ts -> {
+                        ts.setWhatsappCredentialsVerifiedAt(ZonedDateTime.now());
+                        tenantSettingsRepository.save(ts);
+                        tenantSettingsCacheInvalidation.evictForTenantSettingsId(ts.getId());
+                    });
+            }
         } catch (ApiException e) {
             result = new ConnectionTestResultDTO(false, "Twilio rejected the credentials: " + e.getMessage());
             result.setErrorCode(e.getCode() != null ? String.valueOf(e.getCode()) : "TWILIO_ERROR");
@@ -553,6 +579,39 @@ public class TwilioWhatsAppServiceImpl implements TwilioWhatsAppService {
         result.setTenantId(tenantId);
         result.setTestedAt(ZonedDateTime.now());
         return result;
+    }
+
+    /**
+     * Status of the sending number in Twilio's WhatsApp senders list (ONLINE, OFFLINE, ...), NOT_FOUND when it is
+     * not a sender on the account, or UNKNOWN when the list cannot be read (then the send itself will tell).
+     */
+    private String whatsappSenderStatus(SendCredentials credentials) {
+        try {
+            String auth = Base64
+                .getEncoder()
+                .encodeToString((credentials.accountSid + ":" + credentials.authToken).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            java.net.http.HttpRequest request = java.net.http.HttpRequest
+                .newBuilder(java.net.URI.create("https://messaging.twilio.com/v2/Channels/Senders?Channel=whatsapp&PageSize=200"))
+                .header("Authorization", "Basic " + auth)
+                .timeout(java.time.Duration.ofSeconds(10))
+                .GET()
+                .build();
+            java.net.http.HttpResponse<String> response = java.net.http.HttpClient
+                .newHttpClient()
+                .send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                return "UNKNOWN";
+            }
+            for (com.fasterxml.jackson.databind.JsonNode sender : objectMapper.readTree(response.body()).path("senders")) {
+                if (credentials.whatsappFrom.equalsIgnoreCase(sender.path("sender_id").asText())) {
+                    return sender.path("status").asText("UNKNOWN").toUpperCase(Locale.ROOT);
+                }
+            }
+            return "NOT_FOUND";
+        } catch (Exception e) {
+            LOG.debug("Could not read WhatsApp senders: {}", e.getMessage());
+            return "UNKNOWN";
+        }
     }
 
     @Override
@@ -674,16 +733,22 @@ public class TwilioWhatsAppServiceImpl implements TwilioWhatsAppService {
                 "WhatsApp is turned off for tenant " + tenantId + ". Turn it on in Tenant Settings, Integrations."
             );
         }
-        String sid = blankToNull(settings.getTwilioAccountSid());
-        String token = blankToNull(settings.getTwilioAuthToken());
-        if (sid != null && token != null) {
+        if (TenantWhatsAppCredentials.usesOwnAccount(settings)) {
+            String sid = blankToNull(settings.getTwilioAccountSid());
+            String token = tenantWhatsAppCredentials.authToken(settings);
             String from = blankToNull(settings.getTwilioWhatsappFrom());
-            if (from == null) {
-                throw new IllegalStateException("Tenant " + tenantId + " has Twilio keys but no WhatsApp sender number");
+            if (sid == null || token == null || from == null) {
+                throw new IllegalStateException(
+                    "Tenant " +
+                    tenantId +
+                    " is set to use its own WhatsApp number, but the Twilio Account SID, auth token or WhatsApp number" +
+                    " is missing in Tenant Settings, Integrations."
+                );
             }
             return new SendCredentials(sid, token, whatsappAddress(from), "TENANT");
         }
         if (platformAccountSid != null && platformAccountSid.startsWith("AC") && blankToNull(platformAuthToken) != null) {
+            // Shared sender. A tenant may name another sender that belongs to the platform account.
             String from = blankToNull(settings.getTwilioWhatsappFrom());
             return new SendCredentials(
                 platformAccountSid,
@@ -692,7 +757,7 @@ public class TwilioWhatsAppServiceImpl implements TwilioWhatsAppService {
                 "PLATFORM"
             );
         }
-        throw new IllegalStateException("No Twilio account for tenant " + tenantId + " and no platform Twilio account configured");
+        throw new IllegalStateException("No platform Twilio account is configured (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)");
     }
 
     private String statusCallbackUrl(String tenantId) {

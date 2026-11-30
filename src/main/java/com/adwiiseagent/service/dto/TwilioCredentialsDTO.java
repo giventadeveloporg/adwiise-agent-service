@@ -1,5 +1,6 @@
 package com.adwiiseagent.service.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import java.io.Serializable;
 import java.util.Objects;
@@ -15,6 +16,8 @@ public class TwilioCredentialsDTO implements Serializable {
     private String accountSid;
 
     @NotBlank(message = "Auth Token is required")
+    /** Write-only: accepted on PUT, never returned. */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String authToken;
 
     @NotBlank(message = "WhatsApp From number is required")

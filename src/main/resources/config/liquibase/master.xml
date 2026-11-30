@@ -198,5 +198,6 @@
     <include file="config/liquibase/changelog/20261130120000_profile_appointment_booking.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261130130000_profile_audience_unsubscribe_token_length.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261130160000_whatsapp_log_delivery_tracking.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261130200000_tenant_settings_whatsapp_own_sender.xml" relativeToChangelogFile="false"/>
     <!-- jhipster-needle-liquibase-add-incremental-changelog - JHipster will add incremental liquibase changelogs here -->
 </databaseChangeLog>

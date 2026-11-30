@@ -14,6 +14,7 @@ import com.adwiiseagent.repository.WhatsAppLogRepository;
 import com.adwiiseagent.service.cache.TenantSettingsCacheInvalidation;
 import com.adwiiseagent.service.dto.*;
 import com.adwiiseagent.service.impl.TwilioWhatsAppServiceImpl;
+import com.adwiiseagent.service.whatsapp.TenantWhatsAppCredentials;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +50,9 @@ class TwilioWhatsAppServiceTest {
     private CommunicationCampaignRepository communicationCampaignRepository;
 
     @Mock
+    private TenantWhatsAppCredentials tenantWhatsAppCredentials;
+
+    @Mock
     private ObjectMapper objectMapper;
 
     @InjectMocks
@@ -68,6 +72,7 @@ class TwilioWhatsAppServiceTest {
         tenantSettings.setTwilioAccountSid("AC1234567890abcdef1234567890abcdef12");
         tenantSettings.setTwilioAuthToken("auth_token_12345");
         tenantSettings.setTwilioWhatsappFrom("whatsapp:+14155238886");
+        tenantSettings.setWhatsappSenderMode(TenantWhatsAppCredentials.MODE_TENANT);
         tenantSettings.setWhatsappWebhookUrl("https://example.com/webhook");
         tenantSettings.setWhatsappWebhookToken("webhook_token_123");
 
@@ -87,6 +92,10 @@ class TwilioWhatsAppServiceTest {
         // @Value fields are not set outside Spring
         ReflectionTestUtils.setField(twilioWhatsAppService, "maxRecipientsPerBulk", 1000);
         ReflectionTestUtils.setField(twilioWhatsAppService, "bulkDelayMs", 0L);
+        // Encryption is covered elsewhere; here the token is read as stored.
+        lenient()
+            .when(tenantWhatsAppCredentials.authToken(any(TenantSettings.class)))
+            .thenAnswer(inv -> ((TenantSettings) inv.getArgument(0)).getTwilioAuthToken());
         lenient().doNothing().when(rateLimitService).checkRateLimit(anyString(), anyBoolean());
         lenient().when(tenantSettingsRepository.findByTenantId("tenant_test_001")).thenReturn(Optional.of(tenantSettings));
     }

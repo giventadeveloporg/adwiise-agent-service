@@ -66,8 +66,25 @@ public class TenantSettingsDTO implements Serializable {
     @Size(max = 500)
     private String twilioAccountSid;
 
+    /**
+     * Write-only: a new token to store (encrypted). Never returned. null = keep the saved token,
+     * empty string = remove it. See {@link #getTwilioAuthTokenSet()}.
+     */
     @Size(max = 1048)
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String twilioAuthToken;
+
+    /** Read-only: whether a Twilio auth token is saved for this tenant. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Boolean twilioAuthTokenSet;
+
+    /** PLATFORM (shared sender) or TENANT (own Twilio account). */
+    @Size(max = 20)
+    private String whatsappSenderMode;
+
+    /** Read-only: last successful check of the tenant's own Twilio account and sender. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private ZonedDateTime whatsappCredentialsVerifiedAt;
 
     @Size(max = 50)
     private String twilioWhatsappFrom;
@@ -553,6 +570,30 @@ public class TenantSettingsDTO implements Serializable {
 
     public void setTwilioAuthToken(String twilioAuthToken) {
         this.twilioAuthToken = twilioAuthToken;
+    }
+
+    public Boolean getTwilioAuthTokenSet() {
+        return this.twilioAuthTokenSet;
+    }
+
+    public void setTwilioAuthTokenSet(Boolean twilioAuthTokenSet) {
+        this.twilioAuthTokenSet = twilioAuthTokenSet;
+    }
+
+    public String getWhatsappSenderMode() {
+        return this.whatsappSenderMode;
+    }
+
+    public void setWhatsappSenderMode(String whatsappSenderMode) {
+        this.whatsappSenderMode = whatsappSenderMode;
+    }
+
+    public ZonedDateTime getWhatsappCredentialsVerifiedAt() {
+        return this.whatsappCredentialsVerifiedAt;
+    }
+
+    public void setWhatsappCredentialsVerifiedAt(ZonedDateTime whatsappCredentialsVerifiedAt) {
+        this.whatsappCredentialsVerifiedAt = whatsappCredentialsVerifiedAt;
     }
 
     public String getTwilioWhatsappFrom() {
@@ -1309,6 +1350,7 @@ public class TenantSettingsDTO implements Serializable {
                 ", twilioAccountSid='" + getTwilioAccountSid() + "'" +
                 ", twilioAuthToken='" + getTwilioAuthToken() + "'" +
                 ", twilioWhatsappFrom='" + getTwilioWhatsappFrom() + "'" +
+                ", whatsappSenderMode='" + getWhatsappSenderMode() + "'" +
                 ", whatsappWebhookUrl='" + getWhatsappWebhookUrl() + "'" +
                 ", whatsappWebhookToken='" + getWhatsappWebhookToken() + "'" +
                 ", emailFooterHtmlUrl='" + getEmailFooterHtmlUrl() + "'" +
