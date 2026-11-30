@@ -111,6 +111,9 @@ public class GalleryAlbumQueryService extends QueryService<GalleryAlbum> {
             if (criteria.getIsPublic() != null) {
                 specification = specification.and(buildSpecification(criteria.getIsPublic(), GalleryAlbum_.isPublic));
             }
+            if (criteria.getIsFeatured() != null) {
+                specification = specification.and(buildSpecification(criteria.getIsFeatured(), GalleryAlbum_.isFeatured));
+            }
             if (criteria.getDisplayOrder() != null) {
                 specification = specification.and(buildRangeSpecification(criteria.getDisplayOrder(), GalleryAlbum_.displayOrder));
             }

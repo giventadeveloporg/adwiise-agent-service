@@ -35,6 +35,8 @@ public class GalleryAlbumCriteria implements Serializable, Criteria {
 
     private BooleanFilter isPublic;
 
+    private BooleanFilter isFeatured;
+
     private IntegerFilter displayOrder;
 
     private ZonedDateTimeFilter createdAt;
@@ -64,6 +66,7 @@ public class GalleryAlbumCriteria implements Serializable, Criteria {
         this.searchText = other.searchText == null ? null : other.searchText.copy();
         this.coverImageUrl = other.coverImageUrl == null ? null : other.coverImageUrl.copy();
         this.isPublic = other.isPublic == null ? null : other.isPublic.copy();
+        this.isFeatured = other.isFeatured == null ? null : other.isFeatured.copy();
         this.displayOrder = other.displayOrder == null ? null : other.displayOrder.copy();
         this.createdAt = other.createdAt == null ? null : other.createdAt.copy();
         this.updatedAt = other.updatedAt == null ? null : other.updatedAt.copy();
@@ -184,6 +187,14 @@ public class GalleryAlbumCriteria implements Serializable, Criteria {
 
     public void setIsPublic(BooleanFilter isPublic) {
         this.isPublic = isPublic;
+    }
+
+    public BooleanFilter getIsFeatured() {
+        return isFeatured;
+    }
+
+    public void setIsFeatured(BooleanFilter isFeatured) {
+        this.isFeatured = isFeatured;
     }
 
     public IntegerFilter getDisplayOrder() {
@@ -330,6 +341,7 @@ public class GalleryAlbumCriteria implements Serializable, Criteria {
             Objects.equals(description, that.description) &&
             Objects.equals(coverImageUrl, that.coverImageUrl) &&
             Objects.equals(isPublic, that.isPublic) &&
+            Objects.equals(isFeatured, that.isFeatured) &&
             Objects.equals(displayOrder, that.displayOrder) &&
             Objects.equals(createdAt, that.createdAt) &&
             Objects.equals(updatedAt, that.updatedAt) &&
@@ -351,6 +363,7 @@ public class GalleryAlbumCriteria implements Serializable, Criteria {
             description,
             coverImageUrl,
             isPublic,
+            isFeatured,
             displayOrder,
             createdAt,
             updatedAt,
