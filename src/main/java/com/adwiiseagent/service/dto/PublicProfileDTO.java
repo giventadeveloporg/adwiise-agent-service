@@ -81,6 +81,9 @@ public class PublicProfileDTO implements Serializable {
 
     private Long ownerUserProfileId;
 
+    @Size(max = 64)
+    private String profilePackCode;
+
     @NotNull
     private ZonedDateTime createdAt;
 
@@ -285,6 +288,14 @@ public class PublicProfileDTO implements Serializable {
 
     public void setOwnerUserProfileId(Long ownerUserProfileId) {
         this.ownerUserProfileId = ownerUserProfileId;
+    }
+
+    public String getProfilePackCode() {
+        return profilePackCode;
+    }
+
+    public void setProfilePackCode(String profilePackCode) {
+        this.profilePackCode = profilePackCode;
     }
 
     public ZonedDateTime getCreatedAt() {

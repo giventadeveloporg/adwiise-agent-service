@@ -2,6 +2,7 @@ package com.adwiiseagent.service.impl;
 
 import com.adwiiseagent.domain.PublicProfile;
 import com.adwiiseagent.errors.BadRequestAlertException;
+import com.adwiiseagent.repository.ProfilePackRepository;
 import com.adwiiseagent.repository.PublicProfileRepository;
 import com.adwiiseagent.service.PublicProfileService;
 import com.adwiiseagent.service.dto.PublicProfileDTO;
@@ -24,10 +25,33 @@ public class PublicProfileServiceImpl implements PublicProfileService {
 
     private final PublicProfileRepository publicProfileRepository;
     private final PublicProfileMapper publicProfileMapper;
+    private final ProfilePackRepository profilePackRepository;
 
-    public PublicProfileServiceImpl(PublicProfileRepository publicProfileRepository, PublicProfileMapper publicProfileMapper) {
+    public PublicProfileServiceImpl(
+        PublicProfileRepository publicProfileRepository,
+        PublicProfileMapper publicProfileMapper,
+        ProfilePackRepository profilePackRepository
+    ) {
         this.publicProfileRepository = publicProfileRepository;
         this.publicProfileMapper = publicProfileMapper;
+        this.profilePackRepository = profilePackRepository;
+    }
+
+    /** Blank pack means the generic profile; any other value must be an active profile_pack code for the tenant. */
+    private void normalizeProfilePack(PublicProfileDTO dto, String tenantId) {
+        String code = dto.getProfilePackCode();
+        if (code == null) {
+            return;
+        }
+        code = code.trim().toUpperCase();
+        if (code.isEmpty()) {
+            dto.setProfilePackCode(null);
+            return;
+        }
+        if (profilePackRepository.findActiveForTenant(code, tenantId).isEmpty()) {
+            throw new BadRequestAlertException("Unknown profile pack " + code, ENTITY_NAME, "unknownprofilepack");
+        }
+        dto.setProfilePackCode(code);
     }
 
     @Override
@@ -40,6 +64,7 @@ public class PublicProfileServiceImpl implements PublicProfileService {
             );
         }
 
+        normalizeProfilePack(publicProfileDTO, publicProfileDTO.getTenantId());
         PublicProfile publicProfile = publicProfileMapper.toEntity(publicProfileDTO);
         if (publicProfile.getId() != null) {
             LOG.warn(
@@ -61,6 +86,7 @@ public class PublicProfileServiceImpl implements PublicProfileService {
     @Override
     public PublicProfileDTO update(PublicProfileDTO publicProfileDTO) {
         LOG.debug("Request to update PublicProfile : {}", publicProfileDTO);
+        normalizeProfilePack(publicProfileDTO, publicProfileDTO.getTenantId());
         PublicProfile publicProfile = publicProfileMapper.toEntity(publicProfileDTO);
         publicProfile = publicProfileRepository.save(publicProfile);
         return publicProfileMapper.toDto(publicProfile);
@@ -73,7 +99,13 @@ public class PublicProfileServiceImpl implements PublicProfileService {
         return publicProfileRepository
             .findById(publicProfileDTO.getId())
             .map(existing -> {
+                // A patch that sends "" clears the pack; the mapper skips nulls, so clear it here.
+                boolean clearPack = publicProfileDTO.getProfilePackCode() != null && publicProfileDTO.getProfilePackCode().isBlank();
+                normalizeProfilePack(publicProfileDTO, existing.getTenantId());
                 publicProfileMapper.partialUpdate(existing, publicProfileDTO);
+                if (clearPack) {
+                    existing.setProfilePackCode(null);
+                }
                 return existing;
             })
             .map(publicProfileRepository::save)

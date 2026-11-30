@@ -37,6 +37,8 @@ public class GalleryAlbumDTO implements Serializable {
     @NotNull
     private Boolean isPublic = true;
 
+    private Boolean isFeatured;
+
     @NotNull
     @Min(value = 0)
     private Integer displayOrder = 0;
@@ -140,6 +142,14 @@ public class GalleryAlbumDTO implements Serializable {
 
     public void setIsPublic(Boolean isPublic) {
         this.isPublic = isPublic;
+    }
+
+    public Boolean getIsFeatured() {
+        return isFeatured;
+    }
+
+    public void setIsFeatured(Boolean isFeatured) {
+        this.isFeatured = isFeatured;
     }
 
     public Integer getDisplayOrder() {

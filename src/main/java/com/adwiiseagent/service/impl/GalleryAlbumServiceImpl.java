@@ -50,6 +50,9 @@ public class GalleryAlbumServiceImpl implements GalleryAlbumService {
         GalleryAlbum galleryAlbum = galleryAlbumMapper.toEntity(galleryAlbumDTO);
         applyGalleryCategory(galleryAlbum, galleryAlbumDTO, true);
         applyEventFields(galleryAlbum, galleryAlbumDTO);
+        if (galleryAlbum.getIsFeatured() == null) {
+            galleryAlbum.setIsFeatured(false);
+        }
 
         // Set timestamps
         ZonedDateTime now = ZonedDateTime.now();
@@ -79,6 +82,12 @@ public class GalleryAlbumServiceImpl implements GalleryAlbumService {
         GalleryAlbum galleryAlbum = galleryAlbumMapper.toEntity(galleryAlbumDTO);
         applyGalleryCategory(galleryAlbum, galleryAlbumDTO, true);
         applyEventFields(galleryAlbum, galleryAlbumDTO);
+        if (galleryAlbum.getIsFeatured() == null) {
+            // Callers that do not know about featured albums keep the stored value.
+            galleryAlbum.setIsFeatured(
+                galleryAlbumRepository.findById(galleryAlbumDTO.getId()).map(GalleryAlbum::getIsFeatured).orElse(false)
+            );
+        }
 
         galleryAlbum.setUpdatedAt(ZonedDateTime.now());
 

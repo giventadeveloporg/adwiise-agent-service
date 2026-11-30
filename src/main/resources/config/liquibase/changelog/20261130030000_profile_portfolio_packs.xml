@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Portfolio packs for personal profile sites (athlete, photographer, ...): profile_pack catalog,
+        public_profile.profile_pack_code, profile_stat, new profile_achievement / profile_project /
+        gallery_album / tenant_settings columns, CREATIVE and SPORTS service categories, PROFILE_OWNER role.
+        Same SQL as adwiise-agent-database-repo SQLS/migrations/20261130030000_profile_portfolio_packs.sql,
+        matching SQLS/Current_Sqls/adwiise_agent_Latest_Schema.sql. Safe to run on a database that already has it.
+    -->
+    <changeSet id="20261130030000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="public_profile"/>
+            <tableExists tableName="achievement_category"/>
+            <tableExists tableName="sports_category"/>
+            <tableExists tableName="access_role"/>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+-- 1. profile_pack catalog, stored on public_profile.profile_pack_code
+CREATE SEQUENCE IF NOT EXISTS public.profile_pack_id_seq INCREMENT BY 1 NO MINVALUE NO MAXVALUE START WITH 1 CACHE 1;
+
+CREATE TABLE IF NOT EXISTS public.profile_pack (
+    id bigint DEFAULT nextval('public.profile_pack_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255),
+    code character varying(64) NOT NULL,
+    label character varying(255) NOT NULL,
+    hint character varying(255),
+    site_type_code character varying(64) DEFAULT 'PERSONAL_PROFILE' NOT NULL,
+    sort_order integer DEFAULT 0 NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT profile_pack_pkey PRIMARY KEY (id),
+    CONSTRAINT fk_profile_pack__tenant_id FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_profile_pack__global_code ON public.profile_pack (code) WHERE tenant_id IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_profile_pack__tenant_code ON public.profile_pack (tenant_id, code) WHERE tenant_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_profile_pack_tenant_active ON public.profile_pack (tenant_id, is_active, sort_order);
+COMMENT ON TABLE public.profile_pack IS 'Profile pack for a personal site (ATHLETE, PHOTOGRAPHER, ...). Picks homepage presets. Stored on public_profile.profile_pack_code.';
+COMMENT ON COLUMN public.profile_pack.site_type_code IS 'Parent site type. Packs use PERSONAL_PROFILE; HYBRID sites may use them too.';
+DROP TRIGGER IF EXISTS trg_profile_pack_updated_at ON public.profile_pack;
+CREATE TRIGGER trg_profile_pack_updated_at
+    BEFORE UPDATE ON public.profile_pack
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+INSERT INTO public.profile_pack (id, tenant_id, code, label, hint, site_type_code, sort_order, is_active) VALUES
+    (1, NULL, 'ATHLETE', 'Athlete', 'Achievements, stats, teams and highlight videos', 'PERSONAL_PROFILE', 1, true),
+    (2, NULL, 'PHOTOGRAPHER', 'Photographer', 'Portfolio albums, client projects and booking', 'PERSONAL_PROFILE', 2, true),
+    (3, NULL, 'ARTIST', 'Artist', 'Artworks, exhibitions and commissions', 'PERSONAL_PROFILE', 3, true),
+    (4, NULL, 'MUSICIAN', 'Musician', 'Performances, recordings and bookings', 'PERSONAL_PROFILE', 4, true),
+    (5, NULL, 'AUTHOR', 'Author', 'Books, articles and talks', 'PERSONAL_PROFILE', 5, true),
+    (6, NULL, 'SPEAKER', 'Speaker', 'Talks, events and media kit', 'PERSONAL_PROFILE', 6, true),
+    (7, NULL, 'PROFESSIONAL', 'Professional', 'Consultants and service providers', 'PERSONAL_PROFILE', 7, true)
+ON CONFLICT DO NOTHING;
+SELECT setval('public.profile_pack_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM public.profile_pack), 1), 1), true);
+
+ALTER TABLE public.public_profile
+    ADD COLUMN IF NOT EXISTS profile_pack_code character varying(64);
+COMMENT ON COLUMN public.public_profile.profile_pack_code IS 'Kind of person the site is for, a profile_pack.code (ATHLETE, PHOTOGRAPHER, ...). Null is the generic profile.';
+COMMENT ON COLUMN public.public_profile.owner_user_profile_id IS 'The person the site is about. Point it at the PRODUCTION user_profile row when one email has rows from more than one Clerk environment.';
+
+-- 2. Achievements that work for sport
+ALTER TABLE public.profile_achievement
+    ADD COLUMN IF NOT EXISTS achievement_category_id bigint,
+    ADD COLUMN IF NOT EXISTS competition_name character varying(255),
+    ADD COLUMN IF NOT EXISTS result_label character varying(100),
+    ADD COLUMN IF NOT EXISTS location character varying(255);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_profile_achievement__achievement_category_id') THEN
+        ALTER TABLE public.profile_achievement
+            ADD CONSTRAINT fk_profile_achievement__achievement_category_id FOREIGN KEY (achievement_category_id) REFERENCES public.achievement_category(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+COMMENT ON COLUMN public.profile_achievement.achievement_category_id IS 'Optional achievement_category row (medal, title, record, cap...). Shared with team_member_achievement. FK is added after achievement_category is created.';
+COMMENT ON COLUMN public.profile_achievement.competition_name IS 'Competition, league, or exhibition the achievement came from.';
+COMMENT ON COLUMN public.profile_achievement.result_label IS 'Short result such as Gold, 1st, Finalist, or 10.21 s.';
+COMMENT ON COLUMN public.profile_achievement.location IS 'Where it happened, e.g. city or venue.';
+
+-- 3. profile_stat (athlete season and career numbers)
+CREATE SEQUENCE IF NOT EXISTS public.profile_stat_id_seq INCREMENT BY 1 NO MINVALUE NO MAXVALUE START WITH 1 CACHE 1;
+
+CREATE TABLE IF NOT EXISTS public.profile_stat (
+    id bigint DEFAULT nextval('public.profile_stat_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    public_profile_id bigint NOT NULL,
+    sports_category_id bigint,
+    season_label character varying(64),
+    stat_label character varying(100) NOT NULL,
+    stat_value character varying(64) NOT NULL,
+    display_order integer,
+    is_featured boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT profile_stat_pkey PRIMARY KEY (id),
+    CONSTRAINT fk_profile_stat__tenant_id FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_profile_stat__public_profile_id FOREIGN KEY (public_profile_id) REFERENCES public.public_profile(id) ON DELETE CASCADE,
+    CONSTRAINT fk_profile_stat__sports_category_id FOREIGN KEY (sports_category_id) REFERENCES public.sports_category(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_profile_stat_tenant_profile ON public.profile_stat (tenant_id, public_profile_id, display_order);
+COMMENT ON TABLE public.profile_stat IS 'Season and career numbers on a PERSONAL_PROFILE / HYBRID site, e.g. Goals 2025-26 = 14. Athlete pack.';
+COMMENT ON COLUMN public.profile_stat.season_label IS 'Free text such as 2025-26 or Career.';
+COMMENT ON COLUMN public.profile_stat.stat_value IS 'Text so times, ratios and units fit, e.g. 10.21 s or 3/5.';
+DROP TRIGGER IF EXISTS trg_profile_stat_updated_at ON public.profile_stat;
+CREATE TRIGGER trg_profile_stat_updated_at
+    BEFORE UPDATE ON public.profile_stat
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+SELECT setval('public.profile_stat_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM public.profile_stat), 1), 1), true);
+
+-- 4. Projects that link to the photos, and featured albums
+ALTER TABLE public.profile_project
+    ADD COLUMN IF NOT EXISTS client_name character varying(255),
+    ADD COLUMN IF NOT EXISTS project_date date,
+    ADD COLUMN IF NOT EXISTS gallery_album_id bigint;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_profile_project__gallery_album_id') THEN
+        ALTER TABLE public.profile_project
+            ADD CONSTRAINT fk_profile_project__gallery_album_id FOREIGN KEY (gallery_album_id) REFERENCES public.gallery_album(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+COMMENT ON COLUMN public.profile_project.client_name IS 'Client or commissioning organization, e.g. for a photo shoot.';
+COMMENT ON COLUMN public.profile_project.project_date IS 'Date of the project or shoot, shown on the card.';
+COMMENT ON COLUMN public.profile_project.gallery_album_id IS 'Optional gallery_album holding the photos of this project.';
+
+ALTER TABLE public.gallery_album
+    ADD COLUMN IF NOT EXISTS is_featured boolean DEFAULT false NOT NULL;
+COMMENT ON COLUMN public.gallery_album.is_featured IS 'When true, a personal profile site shows this album in its homepage portfolio strip (tenant_settings.show_profile_portfolio_section).';
+
+-- 5. Homepage toggles
+ALTER TABLE public.tenant_settings
+    ADD COLUMN IF NOT EXISTS show_profile_portfolio_section boolean DEFAULT false NOT NULL,
+    ADD COLUMN IF NOT EXISTS show_profile_stats_section boolean DEFAULT false NOT NULL;
+COMMENT ON COLUMN public.tenant_settings.show_profile_portfolio_section IS 'When true, homepage shows the featured gallery albums (gallery_album.is_featured) as a portfolio strip. Photographer pack turns it on.';
+COMMENT ON COLUMN public.tenant_settings.show_profile_stats_section IS 'When true, homepage shows profile_stat rows (season and career numbers). Athlete pack turns it on.';
+
+-- 6. Service categories for photography and sport
+ALTER TABLE public.profile_service DROP CONSTRAINT IF EXISTS chk_profile_service__category;
+ALTER TABLE public.profile_service
+    ADD CONSTRAINT chk_profile_service__category CHECK (
+        category IN ('TAX', 'FINANCIAL', 'LEGAL', 'CONSULTING', 'COACHING', 'TECHNOLOGY', 'HEALTHCARE', 'EDUCATION', 'CREATIVE', 'SPORTS', 'OTHER')
+    );
+
+-- 7. Access role for the person a profile site is about
+INSERT INTO public.access_role (id, tenant_id, code, label, sort_order, is_active, grants_admin, platform_super, location_scope)
+SELECT 11, NULL, 'PROFILE_OWNER', 'Profile owner', 11, true, false, false, 'NONE'
+WHERE NOT EXISTS (SELECT 1 FROM public.access_role WHERE tenant_id IS NULL AND code = 'PROFILE_OWNER')
+  AND NOT EXISTS (SELECT 1 FROM public.access_role WHERE id = 11);
+INSERT INTO public.access_role (tenant_id, code, label, sort_order, is_active, grants_admin, platform_super, location_scope)
+SELECT NULL, 'PROFILE_OWNER', 'Profile owner', 11, true, false, false, 'NONE'
+WHERE NOT EXISTS (SELECT 1 FROM public.access_role WHERE tenant_id IS NULL AND code = 'PROFILE_OWNER');
+SELECT setval('public.access_role_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM public.access_role), 1), 1), true);
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

@@ -9,4 +9,6 @@ public interface PublicProfileRepository extends JpaRepository<PublicProfile, Lo
     boolean existsByTenantId(String tenantId);
 
     java.util.Optional<PublicProfile> findFirstByTenantId(String tenantId);
+
+    boolean existsByProfilePackCode(String profilePackCode);
 }

@@ -55,6 +55,10 @@ public class GalleryAlbum implements Serializable {
     private Boolean isPublic = true;
 
     @NotNull
+    @Column(name = "is_featured", nullable = false)
+    private Boolean isFeatured = false;
+
+    @NotNull
     @Min(value = 0)
     @Column(name = "display_order", nullable = false)
     private Integer displayOrder = 0;
@@ -194,6 +198,14 @@ public class GalleryAlbum implements Serializable {
 
     public void setIsPublic(Boolean isPublic) {
         this.isPublic = isPublic;
+    }
+
+    public Boolean getIsFeatured() {
+        return isFeatured;
+    }
+
+    public void setIsFeatured(Boolean isFeatured) {
+        this.isFeatured = isFeatured;
     }
 
     public Integer getDisplayOrder() {

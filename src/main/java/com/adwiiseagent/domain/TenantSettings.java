@@ -267,6 +267,12 @@ public class TenantSettings implements Serializable {
     @Column(name = "show_profile_family_section")
     private Boolean showProfileFamilySection;
 
+    @Column(name = "show_profile_portfolio_section")
+    private Boolean showProfilePortfolioSection;
+
+    @Column(name = "show_profile_stats_section")
+    private Boolean showProfileStatsSection;
+
     /** Header menu visibility (null = app default: ON for legacy items) */
     @Column(name = "show_header_home")
     private Boolean showHeaderHome;
@@ -786,6 +792,22 @@ public class TenantSettings implements Serializable {
 
     public void setShowProfileFamilySection(Boolean showProfileFamilySection) {
         this.showProfileFamilySection = showProfileFamilySection;
+    }
+
+    public Boolean getShowProfilePortfolioSection() {
+        return showProfilePortfolioSection;
+    }
+
+    public void setShowProfilePortfolioSection(Boolean showProfilePortfolioSection) {
+        this.showProfilePortfolioSection = showProfilePortfolioSection;
+    }
+
+    public Boolean getShowProfileStatsSection() {
+        return showProfileStatsSection;
+    }
+
+    public void setShowProfileStatsSection(Boolean showProfileStatsSection) {
+        this.showProfileStatsSection = showProfileStatsSection;
     }
 
     public Boolean getShowHeaderHome() {
@@ -1718,7 +1740,7 @@ public class TenantSettings implements Serializable {
         this.suspendedAt = suspendedAt;
     }
 
-    /** A create that omits the suspension flags stores false, never null. */
+    /** A create that omits the suspension or new profile section flags stores false, never null. */
     @PrePersist
     @PreUpdate
     void applySuspensionDefaults() {
@@ -1727,6 +1749,12 @@ public class TenantSettings implements Serializable {
         }
         if (this.dashboardSuspended == null) {
             this.dashboardSuspended = Boolean.FALSE;
+        }
+        if (this.showProfilePortfolioSection == null) {
+            this.showProfilePortfolioSection = Boolean.FALSE;
+        }
+        if (this.showProfileStatsSection == null) {
+            this.showProfileStatsSection = Boolean.FALSE;
         }
     }
 

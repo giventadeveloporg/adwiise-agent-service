@@ -3,6 +3,7 @@ package com.adwiiseagent.domain;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.io.Serializable;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
@@ -51,6 +52,16 @@ public class ProfileProject implements Serializable {
     @Size(max = 1024)
     @Column(name = "project_url", length = 1024)
     private String projectUrl;
+
+    @Size(max = 255)
+    @Column(name = "client_name", length = 255)
+    private String clientName;
+
+    @Column(name = "project_date")
+    private LocalDate projectDate;
+
+    @Column(name = "gallery_album_id")
+    private Long galleryAlbumId;
 
     @Column(name = "display_order")
     private Integer displayOrder;
@@ -137,6 +148,30 @@ public class ProfileProject implements Serializable {
 
     public void setProjectUrl(String projectUrl) {
         this.projectUrl = projectUrl;
+    }
+
+    public String getClientName() {
+        return clientName;
+    }
+
+    public void setClientName(String clientName) {
+        this.clientName = clientName;
+    }
+
+    public LocalDate getProjectDate() {
+        return projectDate;
+    }
+
+    public void setProjectDate(LocalDate projectDate) {
+        this.projectDate = projectDate;
+    }
+
+    public Long getGalleryAlbumId() {
+        return galleryAlbumId;
+    }
+
+    public void setGalleryAlbumId(Long galleryAlbumId) {
+        this.galleryAlbumId = galleryAlbumId;
     }
 
     public Integer getDisplayOrder() {

@@ -237,6 +237,10 @@ public class TenantSettingsDTO implements Serializable {
 
     private Boolean showProfileFamilySection;
 
+    private Boolean showProfilePortfolioSection;
+
+    private Boolean showProfileStatsSection;
+
     /** Header menu visibility (null = app default: ON for legacy items) */
     private Boolean showHeaderHome;
 
@@ -954,6 +958,22 @@ public class TenantSettingsDTO implements Serializable {
 
     public void setShowProfileFamilySection(Boolean showProfileFamilySection) {
         this.showProfileFamilySection = showProfileFamilySection;
+    }
+
+    public Boolean getShowProfilePortfolioSection() {
+        return showProfilePortfolioSection;
+    }
+
+    public void setShowProfilePortfolioSection(Boolean showProfilePortfolioSection) {
+        this.showProfilePortfolioSection = showProfilePortfolioSection;
+    }
+
+    public Boolean getShowProfileStatsSection() {
+        return showProfileStatsSection;
+    }
+
+    public void setShowProfileStatsSection(Boolean showProfileStatsSection) {
+        this.showProfileStatsSection = showProfileStatsSection;
     }
 
     public Boolean getShowHeaderHome() {

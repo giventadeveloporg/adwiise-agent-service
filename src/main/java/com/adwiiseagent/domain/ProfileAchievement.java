@@ -43,6 +43,21 @@ public class ProfileAchievement implements Serializable {
     @Column(name = "category", length = 32, nullable = false)
     private ProfileAchievementCategory category = ProfileAchievementCategory.OTHER;
 
+    @Column(name = "achievement_category_id")
+    private Long achievementCategoryId;
+
+    @Size(max = 255)
+    @Column(name = "competition_name", length = 255)
+    private String competitionName;
+
+    @Size(max = 100)
+    @Column(name = "result_label", length = 100)
+    private String resultLabel;
+
+    @Size(max = 255)
+    @Column(name = "location", length = 255)
+    private String location;
+
     @Size(max = 255)
     @Column(name = "issuer", length = 255)
     private String issuer;
@@ -118,6 +133,38 @@ public class ProfileAchievement implements Serializable {
 
     public void setCategory(ProfileAchievementCategory category) {
         this.category = category;
+    }
+
+    public Long getAchievementCategoryId() {
+        return achievementCategoryId;
+    }
+
+    public void setAchievementCategoryId(Long achievementCategoryId) {
+        this.achievementCategoryId = achievementCategoryId;
+    }
+
+    public String getCompetitionName() {
+        return competitionName;
+    }
+
+    public void setCompetitionName(String competitionName) {
+        this.competitionName = competitionName;
+    }
+
+    public String getResultLabel() {
+        return resultLabel;
+    }
+
+    public void setResultLabel(String resultLabel) {
+        this.resultLabel = resultLabel;
+    }
+
+    public String getLocation() {
+        return location;
+    }
+
+    public void setLocation(String location) {
+        this.location = location;
     }
 
     public String getIssuer() {

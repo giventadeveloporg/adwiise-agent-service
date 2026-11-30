@@ -121,6 +121,10 @@ public class PublicProfile implements Serializable {
     @Column(name = "owner_user_profile_id")
     private Long ownerUserProfileId;
 
+    @Size(max = 64)
+    @Column(name = "profile_pack_code", length = 64)
+    private String profilePackCode;
+
     @NotNull
     @Column(name = "created_at", nullable = false)
     private ZonedDateTime createdAt;
@@ -329,6 +333,14 @@ public class PublicProfile implements Serializable {
 
     public void setOwnerUserProfileId(Long ownerUserProfileId) {
         this.ownerUserProfileId = ownerUserProfileId;
+    }
+
+    public String getProfilePackCode() {
+        return profilePackCode;
+    }
+
+    public void setProfilePackCode(String profilePackCode) {
+        this.profilePackCode = profilePackCode;
     }
 
     public ZonedDateTime getCreatedAt() {

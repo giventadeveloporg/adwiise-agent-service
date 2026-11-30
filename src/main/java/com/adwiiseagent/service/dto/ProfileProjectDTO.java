@@ -2,6 +2,7 @@ package com.adwiiseagent.service.dto;
 
 import jakarta.validation.constraints.*;
 import java.io.Serializable;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.Objects;
 
@@ -34,6 +35,13 @@ public class ProfileProjectDTO implements Serializable {
 
     @Size(max = 1024)
     private String projectUrl;
+
+    @Size(max = 255)
+    private String clientName;
+
+    private LocalDate projectDate;
+
+    private Long galleryAlbumId;
 
     private Integer displayOrder;
 
@@ -115,6 +123,30 @@ public class ProfileProjectDTO implements Serializable {
 
     public void setProjectUrl(String projectUrl) {
         this.projectUrl = projectUrl;
+    }
+
+    public String getClientName() {
+        return clientName;
+    }
+
+    public void setClientName(String clientName) {
+        this.clientName = clientName;
+    }
+
+    public LocalDate getProjectDate() {
+        return projectDate;
+    }
+
+    public void setProjectDate(LocalDate projectDate) {
+        this.projectDate = projectDate;
+    }
+
+    public Long getGalleryAlbumId() {
+        return galleryAlbumId;
+    }
+
+    public void setGalleryAlbumId(Long galleryAlbumId) {
+        this.galleryAlbumId = galleryAlbumId;
     }
 
     public Integer getDisplayOrder() {
