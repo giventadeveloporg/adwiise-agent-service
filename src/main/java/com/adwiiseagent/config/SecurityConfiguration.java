@@ -77,6 +77,9 @@ public class SecurityConfiguration {
                     // Calendly bookings: the signature is checked in CalendlyBookingService
                     .requestMatchers(mvc.pattern("/api/webhooks/calendly/*"))
                     .permitAll()
+                    // Twilio WhatsApp status callbacks: verified by X-Twilio-Signature in WhatsAppWebhookResource
+                    .requestMatchers(mvc.pattern("/api/whatsapp/webhook/**"))
+                    .permitAll()
                     // Cron endpoints - authentication handled in controller (cron secret or JWT)
                     .requestMatchers(mvc.pattern("/api/cron/**"))
                     .permitAll()

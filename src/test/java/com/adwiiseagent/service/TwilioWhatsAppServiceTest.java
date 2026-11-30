@@ -6,20 +6,23 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
+import com.adwiiseagent.domain.CommunicationCampaign;
 import com.adwiiseagent.domain.TenantSettings;
+import com.adwiiseagent.repository.CommunicationCampaignRepository;
 import com.adwiiseagent.repository.TenantSettingsRepository;
+import com.adwiiseagent.repository.WhatsAppLogRepository;
 import com.adwiiseagent.service.cache.TenantSettingsCacheInvalidation;
 import com.adwiiseagent.service.dto.*;
 import com.adwiiseagent.service.impl.TwilioWhatsAppServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * Unit tests for the {@link TwilioWhatsAppService}.
@@ -40,7 +43,10 @@ class TwilioWhatsAppServiceTest {
     private RateLimitService rateLimitService;
 
     @Mock
-    private RetryService retryService;
+    private WhatsAppLogRepository whatsAppLogRepository;
+
+    @Mock
+    private CommunicationCampaignRepository communicationCampaignRepository;
 
     @Mock
     private ObjectMapper objectMapper;
@@ -78,13 +84,9 @@ class TwilioWhatsAppServiceTest {
         request.setTo("+1234567890");
         request.setMessageBody("Test message");
 
-        // RetryService / RateLimitService are mocked: delegate to real supplier logic (otherwise mocks return null)
-        lenient()
-            .when(retryService.executeWithRetry(any(), anyString()))
-            .thenAnswer(invocation -> ((Supplier<?>) invocation.getArgument(0)).get());
-        lenient()
-            .when(retryService.executeBulkWithRetry(any(), anyString()))
-            .thenAnswer(invocation -> ((Supplier<?>) invocation.getArgument(0)).get());
+        // @Value fields are not set outside Spring
+        ReflectionTestUtils.setField(twilioWhatsAppService, "maxRecipientsPerBulk", 1000);
+        ReflectionTestUtils.setField(twilioWhatsAppService, "bulkDelayMs", 0L);
         lenient().doNothing().when(rateLimitService).checkRateLimit(anyString(), anyBoolean());
         lenient().when(tenantSettingsRepository.findByTenantId("tenant_test_001")).thenReturn(Optional.of(tenantSettings));
     }
@@ -304,20 +306,47 @@ class TwilioWhatsAppServiceTest {
     }
 
     @Test
-    void testSendBulkMessages() {
+    void testSendBulkMessages_queuesCampaignAndRejectsInvalidNumbers() {
         // Given
         TwilioWhatsAppBulkRequestDTO bulkRequest = new TwilioWhatsAppBulkRequestDTO();
-        bulkRequest.setRecipients(Arrays.asList("+1234567890", "+0987654321"));
+        bulkRequest.setRecipients(Arrays.asList("+1234567890", "not-a-number"));
         bulkRequest.setMessageBody("Bulk test message");
-        bulkRequest.setCampaignId("campaign_123");
+        when(communicationCampaignRepository.saveAndFlush(any(CommunicationCampaign.class)))
+            .thenAnswer(inv -> {
+                CommunicationCampaign c = inv.getArgument(0);
+                c.setId(42L);
+                return c;
+            });
 
         // When
         TwilioWhatsAppBulkResponseDTO result = twilioWhatsAppService.sendBulkMessages("tenant_test_001", bulkRequest);
 
-        // Then
-        // Note: This test would need to mock Twilio SDK calls in a real implementation
-        assertThat(result).isNotNull();
-        assertThat(result.getCampaignId()).isEqualTo("campaign_123");
-        assertThat(result.getSentAt()).isNotNull();
+        // Then: returns at once with the campaign; the send runs in the background
+        assertThat(result.getCampaignId()).isEqualTo("42");
+        assertThat(result.getStatus()).isEqualTo("SENDING");
+        assertThat(result.getTotalFailed()).isEqualTo(1);
+        assertThat(result.getResults().get(0).getErrorCode()).isEqualTo("INVALID_PHONE");
+    }
+
+    @Test
+    void testSendBulkMessages_noValidNumbers() {
+        TwilioWhatsAppBulkRequestDTO bulkRequest = new TwilioWhatsAppBulkRequestDTO();
+        bulkRequest.setRecipients(List.of("abc", "12"));
+        bulkRequest.setMessageBody("Bulk test message");
+
+        assertThatThrownBy(() -> twilioWhatsAppService.sendBulkMessages("tenant_test_001", bulkRequest))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("No valid phone numbers");
+    }
+
+    @Test
+    void testSendMessage_invalidNumberIsLoggedAsFailed() {
+        request.setTo("12345");
+
+        TwilioWhatsAppResponseDTO result = twilioWhatsAppService.sendMessage("tenant_test_001", request);
+
+        assertThat(result.getStatus()).isEqualTo("FAILED");
+        assertThat(result.getErrorCode()).isEqualTo("INVALID_PHONE");
+        verify(whatsAppLogService).save(any(WhatsAppLogDTO.class));
     }
 }

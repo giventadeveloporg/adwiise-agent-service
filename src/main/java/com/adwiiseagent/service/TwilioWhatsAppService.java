@@ -101,4 +101,13 @@ public interface TwilioWhatsAppService {
      * @param logEntry The log entry to store
      */
     void logMessage(com.adwiiseagent.service.dto.WhatsAppLogEntryDTO logEntry);
+
+    /** Counts of whatsapp_log rows by status for one bulk campaign of the tenant. */
+    Map<String, Object> getCampaignProgress(String tenantId, Long campaignId);
+
+    /** Updates the whatsapp_log row for a Twilio Message SID. Returns false when no row matches. */
+    boolean updateDeliveryStatus(String messageSid, String status, String errorCode, String errorMessage);
+
+    /** Twilio auth token used to sign this tenant's status callbacks, or null when WhatsApp is not set up. */
+    String resolveWebhookAuthToken(String tenantId);
 }

@@ -1,12 +1,14 @@
 package com.adwiiseagent.web.rest;
 
-import com.adwiiseagent.service.WebhookSignatureValidator;
-import com.adwiiseagent.service.WhatsAppLogService;
-import com.adwiiseagent.service.dto.MessageStatus;
-import com.adwiiseagent.service.dto.WebhookPayloadDTO;
-import com.adwiiseagent.service.dto.WhatsAppLogDTO;
+import com.adwiiseagent.service.TwilioWhatsAppService;
+import com.twilio.security.RequestValidator;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.ZonedDateTime;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,7 +16,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * REST controller for handling WhatsApp webhooks from Twilio.
+ * Twilio WhatsApp status callbacks. The service sets the callback URL on every message it sends when
+ * {@code whatsapp.webhook.base-url} is a public https URL:
+ * {@code <base>/api/whatsapp/webhook/message-status?tenantId=<tenant>}.
+ * Requests are checked with Twilio's X-Twilio-Signature (HMAC of the URL and form fields, keyed by the
+ * auth token of the Twilio account that sent the message), then the matching whatsapp_log row is updated.
+ * The path is public in SecurityConfiguration because Twilio sends no JWT.
  */
 @RestController
 @RequestMapping("/api/whatsapp/webhook")
@@ -22,251 +29,84 @@ public class WhatsAppWebhookResource {
 
     private static final Logger LOG = LoggerFactory.getLogger(WhatsAppWebhookResource.class);
 
-    @Value("${jhipster.clientApp.name}")
-    private String applicationName;
+    private final TwilioWhatsAppService twilioWhatsAppService;
 
-    private final WebhookSignatureValidator webhookSignatureValidator;
-    private final WhatsAppLogService whatsAppLogService;
+    @Value("${whatsapp.webhook.base-url:}")
+    private String webhookBaseUrl;
 
-    public WhatsAppWebhookResource(WebhookSignatureValidator webhookSignatureValidator, WhatsAppLogService whatsAppLogService) {
-        this.webhookSignatureValidator = webhookSignatureValidator;
-        this.whatsAppLogService = whatsAppLogService;
+    public WhatsAppWebhookResource(TwilioWhatsAppService twilioWhatsAppService) {
+        this.twilioWhatsAppService = twilioWhatsAppService;
     }
 
-    /**
-     * {@code POST /api/whatsapp/webhook/delivery-status} : Handle delivery status
-     * webhooks from Twilio.
-     *
-     * @param request  The HTTP request containing the webhook payload
-     * @param tenantId The tenant ID extracted from the webhook URL or header
-     * @return the {@link ResponseEntity} with status {@code 200 (OK)}
-     */
-    @PostMapping("/delivery-status")
-    public ResponseEntity<String> handleDeliveryStatus(HttpServletRequest request, @RequestParam(required = false) String tenantId) {
-        LOG.debug("REST request to handle WhatsApp delivery status webhook for tenant: {}", tenantId);
-
-        try {
-            // Extract tenant ID from various sources
-            String extractedTenantId = extractTenantId(request, tenantId);
-            if (extractedTenantId == null) {
-                LOG.warn("No tenant ID found in webhook request");
-                return ResponseEntity.badRequest().body("Tenant ID is required");
-            }
-
-            // Get webhook token for signature validation
-            String webhookToken = getWebhookToken(extractedTenantId);
-            if (webhookToken == null) {
-                LOG.warn("No webhook token found for tenant: {}", extractedTenantId);
-                return ResponseEntity.badRequest().body("Webhook not configured for tenant");
-            }
-
-            // Validate webhook signature
-            if (!webhookSignatureValidator.validateSignature(request, webhookToken)) {
-                LOG.warn("Invalid webhook signature for tenant: {}", extractedTenantId);
-                return ResponseEntity.badRequest().body("Invalid webhook signature");
-            }
-
-            // Parse webhook payload
-            WebhookPayloadDTO payload = parseWebhookPayload(request, extractedTenantId);
-
-            // Update message status in database
-            updateMessageStatus(payload);
-
-            LOG.info(
-                "Successfully processed delivery status webhook for message: {}, tenant: {}",
-                payload.getMessageId(),
-                extractedTenantId
-            );
-
-            return ResponseEntity.ok("Webhook processed successfully");
-        } catch (Exception e) {
-            LOG.error("Error processing delivery status webhook: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body("Error processing webhook");
-        }
-    }
-
-    /**
-     * {@code POST /api/whatsapp/webhook/message-status} : Handle message status
-     * webhooks from Twilio.
-     *
-     * @param request  The HTTP request containing the webhook payload
-     * @param tenantId The tenant ID extracted from the webhook URL or header
-     * @return the {@link ResponseEntity} with status {@code 200 (OK)}
-     */
+    /** {@code POST /api/whatsapp/webhook/message-status} : Twilio message status callback. */
     @PostMapping("/message-status")
     public ResponseEntity<String> handleMessageStatus(HttpServletRequest request, @RequestParam(required = false) String tenantId) {
-        LOG.debug("REST request to handle WhatsApp message status webhook for tenant: {}", tenantId);
-
-        try {
-            // Extract tenant ID from various sources
-            String extractedTenantId = extractTenantId(request, tenantId);
-            if (extractedTenantId == null) {
-                LOG.warn("No tenant ID found in webhook request");
-                return ResponseEntity.badRequest().body("Tenant ID is required");
-            }
-
-            // Get webhook token for signature validation
-            String webhookToken = getWebhookToken(extractedTenantId);
-            if (webhookToken == null) {
-                LOG.warn("No webhook token found for tenant: {}", extractedTenantId);
-                return ResponseEntity.badRequest().body("Webhook not configured for tenant");
-            }
-
-            // Validate webhook signature
-            if (!webhookSignatureValidator.validateSignature(request, webhookToken)) {
-                LOG.warn("Invalid webhook signature for tenant: {}", extractedTenantId);
-                return ResponseEntity.badRequest().body("Invalid webhook signature");
-            }
-
-            // Parse webhook payload
-            WebhookPayloadDTO payload = parseWebhookPayload(request, extractedTenantId);
-
-            // Update message status in database
-            updateMessageStatus(payload);
-
-            LOG.info(
-                "Successfully processed message status webhook for message: {}, tenant: {}",
-                payload.getMessageId(),
-                extractedTenantId
-            );
-
-            return ResponseEntity.ok("Webhook processed successfully");
-        } catch (Exception e) {
-            LOG.error("Error processing message status webhook: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body("Error processing webhook");
-        }
+        return handle(request, tenantId);
     }
 
-    /**
-     * Extracts tenant ID from various sources in the request.
-     */
-    private String extractTenantId(HttpServletRequest request, String tenantId) {
-        // First check the parameter
-        if (tenantId != null && !tenantId.trim().isEmpty()) {
-            return tenantId;
-        }
-
-        // Check X-Tenant-ID header
-        String headerTenantId = request.getHeader("X-Tenant-ID");
-        if (headerTenantId != null && !headerTenantId.trim().isEmpty()) {
-            return headerTenantId;
-        }
-
-        // Check the webhook URL path for tenant ID pattern
-        String requestURI = request.getRequestURI();
-        if (requestURI.contains("/tenant/")) {
-            String[] parts = requestURI.split("/tenant/");
-            if (parts.length > 1) {
-                String[] tenantParts = parts[1].split("/");
-                if (tenantParts.length > 0) {
-                    return tenantParts[0];
-                }
-            }
-        }
-
-        return null;
+    /** {@code POST /api/whatsapp/webhook/delivery-status} : same as message-status (older callback path). */
+    @PostMapping("/delivery-status")
+    public ResponseEntity<String> handleDeliveryStatus(HttpServletRequest request, @RequestParam(required = false) String tenantId) {
+        return handle(request, tenantId);
     }
 
-    /**
-     * Gets the webhook token for the given tenant.
-     * This should be retrieved from the tenant settings.
-     */
-    private String getWebhookToken(String tenantId) {
-        // TODO: Implement retrieval from tenant settings
-        // For now, return a placeholder
-        LOG.debug("Retrieving webhook token for tenant: {}", tenantId);
-        return "placeholder-webhook-token";
-    }
+    private ResponseEntity<String> handle(HttpServletRequest request, String tenantId) {
+        if (tenantId == null || tenantId.isBlank()) {
+            return ResponseEntity.badRequest().body("tenantId is required");
+        }
+        String authToken = twilioWhatsAppService.resolveWebhookAuthToken(tenantId);
+        if (authToken == null) {
+            LOG.warn("WhatsApp status callback for tenant {} without WhatsApp set up", tenantId);
+            return ResponseEntity.badRequest().body("WhatsApp is not set up for this tenant");
+        }
+        if (!isValidTwilioSignature(request, authToken)) {
+            LOG.warn("Invalid Twilio signature on WhatsApp status callback for tenant {}", tenantId);
+            return ResponseEntity.status(403).body("Invalid signature");
+        }
 
-    /**
-     * Parses the webhook payload from the request.
-     */
-    private WebhookPayloadDTO parseWebhookPayload(HttpServletRequest request, String tenantId) {
-        WebhookPayloadDTO payload = new WebhookPayloadDTO();
-        payload.setTenantId(tenantId);
-
-        // Parse Twilio webhook parameters
-        String messageId = request.getParameter("MessageSid");
+        String messageSid = request.getParameter("MessageSid");
         String status = request.getParameter("MessageStatus");
-        String errorCode = request.getParameter("ErrorCode");
-        String errorMessage = request.getParameter("ErrorMessage");
-        String recipientPhone = request.getParameter("To");
-        String senderPhone = request.getParameter("From");
-        String eventType = request.getParameter("EventType");
-
-        payload.setMessageId(messageId);
-        payload.setStatus(status);
-        payload.setErrorCode(errorCode);
-        payload.setErrorMessage(errorMessage);
-        payload.setRecipientPhoneNumber(recipientPhone);
-        payload.setSenderPhoneNumber(senderPhone);
-        payload.setEventType(eventType);
-        payload.setTimestamp(ZonedDateTime.now());
-
-        LOG.debug("Parsed webhook payload: {}", payload);
-        return payload;
+        boolean updated = twilioWhatsAppService.updateDeliveryStatus(
+            messageSid,
+            status,
+            request.getParameter("ErrorCode"),
+            request.getParameter("ErrorMessage")
+        );
+        LOG.debug("WhatsApp status callback tenant={} sid={} status={} updated={}", tenantId, messageSid, status, updated);
+        // Always 200 for a signed request, so Twilio does not retry for a message we did not log.
+        return ResponseEntity.ok("ok");
     }
 
     /**
-     * Updates the message status in the database.
+     * Twilio signs the public URL it called (with its query string) plus the POST form fields. Behind a load
+     * balancer the request arrives as http on another host, so the URL is rebuilt from whatsapp.webhook.base-url.
      */
-    private void updateMessageStatus(WebhookPayloadDTO payload) {
-        try {
-            // Find the existing log entry by message ID
-            // This would typically involve a database query
-            // For now, we'll create a new log entry
-
-            WhatsAppLogDTO logEntry = new WhatsAppLogDTO();
-            // Note: WhatsAppLogDTO doesn't have setMessageId method, storing in metadata
-            // instead
-            logEntry.setRecipientPhone(payload.getRecipientPhoneNumber());
-            logEntry.setMessageBody(""); // Not available in webhook
-            logEntry.setStatus(mapTwilioStatusToMessageStatus(payload.getStatus()).toString());
-            logEntry.setSentAt(payload.getTimestamp());
-            logEntry.setType("WEBHOOK_UPDATE");
-            logEntry.setCampaignId(null); // Not available in webhook
-            logEntry.setMetadata(
-                String.format(
-                    "{\"messageId\":\"%s\",\"eventType\":\"%s\",\"errorCode\":\"%s\",\"errorMessage\":\"%s\"}",
-                    payload.getMessageId() != null ? payload.getMessageId() : "",
-                    payload.getEventType() != null ? payload.getEventType() : "",
-                    payload.getErrorCode() != null ? payload.getErrorCode() : "",
-                    payload.getErrorMessage() != null ? payload.getErrorMessage() : ""
-                )
-            );
-
-            // Save the log entry
-            whatsAppLogService.save(logEntry);
-
-            LOG.debug("Updated message status for message ID: {} to status: {}", payload.getMessageId(), payload.getStatus());
-        } catch (Exception e) {
-            LOG.error("Error updating message status for message ID: {}: {}", payload.getMessageId(), e.getMessage(), e);
+    private boolean isValidTwilioSignature(HttpServletRequest request, String authToken) {
+        String signature = request.getHeader("X-Twilio-Signature");
+        if (signature == null || signature.isBlank()) {
+            return false;
         }
-    }
+        String base = webhookBaseUrl == null || webhookBaseUrl.isBlank()
+            ? request.getRequestURL().toString().replace(request.getRequestURI(), "")
+            : webhookBaseUrl.replaceAll("/+$", "");
+        String query = request.getQueryString();
+        String url = base + request.getRequestURI() + (query != null ? "?" + query : "");
 
-    /**
-     * Maps Twilio status to our MessageStatus enum.
-     */
-    private MessageStatus mapTwilioStatusToMessageStatus(String twilioStatus) {
-        if (twilioStatus == null) {
-            return MessageStatus.PENDING;
+        Set<String> queryNames = new HashSet<>();
+        if (query != null) {
+            for (String pair : query.split("&")) {
+                int eq = pair.indexOf('=');
+                queryNames.add(URLDecoder.decode(eq >= 0 ? pair.substring(0, eq) : pair, StandardCharsets.UTF_8));
+            }
         }
-
-        switch (twilioStatus.toUpperCase()) {
-            case "SENT":
-                return MessageStatus.SENT;
-            case "DELIVERED":
-                return MessageStatus.DELIVERED;
-            case "READ":
-                return MessageStatus.READ;
-            case "FAILED":
-                return MessageStatus.FAILED;
-            case "UNDELIVERED":
-                return MessageStatus.UNDELIVERED;
-            case "REJECTED":
-                return MessageStatus.REJECTED;
-            default:
-                return MessageStatus.PENDING;
-        }
+        Map<String, String> form = new HashMap<>();
+        request
+            .getParameterMap()
+            .forEach((name, values) -> {
+                if (!queryNames.contains(name) && values != null && values.length > 0) {
+                    form.put(name, values[0]);
+                }
+            });
+        return new RequestValidator(authToken).validate(url, form, signature);
     }
 }

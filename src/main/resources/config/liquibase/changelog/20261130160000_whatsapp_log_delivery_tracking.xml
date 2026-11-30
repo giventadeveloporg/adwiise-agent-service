@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        whatsapp_log delivery tracking for the admin WhatsApp send page (message SID for status webhooks,
+        media URL, Twilio error). Same SQL as adwiise-agent-database-repo
+        SQLS/migrations/20261130160000_whatsapp_log_delivery_tracking.sql. Safe to run twice.
+    -->
+    <changeSet id="20261130160000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="whatsapp_log"/>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE public.whatsapp_log ADD COLUMN IF NOT EXISTS message_sid character varying(64);
+ALTER TABLE public.whatsapp_log ADD COLUMN IF NOT EXISTS media_url character varying(2048);
+ALTER TABLE public.whatsapp_log ADD COLUMN IF NOT EXISTS error_code character varying(50);
+ALTER TABLE public.whatsapp_log ADD COLUMN IF NOT EXISTS error_message character varying(1024);
+ALTER TABLE public.whatsapp_log ADD COLUMN IF NOT EXISTS status_updated_at timestamp without time zone;
+
+CREATE INDEX IF NOT EXISTS idx_whatsapp_log_message_sid ON public.whatsapp_log(message_sid) WHERE message_sid IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_whatsapp_log_tenant_campaign ON public.whatsapp_log(tenant_id, campaign_id);
+CREATE INDEX IF NOT EXISTS idx_whatsapp_log_tenant_sent_at ON public.whatsapp_log(tenant_id, sent_at DESC);
+
+COMMENT ON COLUMN public.whatsapp_log.message_sid IS 'Twilio Message SID (SM...), matched by the delivery status webhook.';
+COMMENT ON COLUMN public.whatsapp_log.media_url IS 'Public image URL sent with the message.';
+COMMENT ON COLUMN public.whatsapp_log.error_code IS 'Twilio error code, e.g. 63016 when outside the 24 hour session window.';
+COMMENT ON COLUMN public.whatsapp_log.status_updated_at IS 'Last delivery status change reported by Twilio.';
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

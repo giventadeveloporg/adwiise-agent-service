@@ -10,9 +10,11 @@ import com.adwiiseagent.service.dto.TwilioWhatsAppBulkResponseDTO;
 import com.adwiiseagent.service.dto.TwilioWhatsAppRequestDTO;
 import com.adwiiseagent.service.dto.TwilioWhatsAppResponseDTO;
 import com.adwiiseagent.service.dto.WhatsAppAnalyticsDTO;
+import com.adwiiseagent.service.exception.WhatsAppRateLimitException;
 import jakarta.validation.Valid;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -46,80 +48,69 @@ public class WhatsAppResource {
      *         response in body
      */
     @PostMapping("/send-message")
-    public ResponseEntity<TwilioWhatsAppResponseDTO> sendMessage(@Valid @RequestBody TwilioWhatsAppRequestDTO request) {
-        LOG.debug("REST request to send WhatsApp message: {}", request);
-
+    public ResponseEntity<?> sendMessage(@Valid @RequestBody TwilioWhatsAppRequestDTO request) {
+        LOG.debug("REST request to send WhatsApp message for tenant: {}", request.getTenantId());
+        if (isBlank(request.getTenantId())) {
+            return badRequest("Tenant ID is required");
+        }
+        if (isBlank(request.getTo())) {
+            return badRequest("Recipient phone number is required");
+        }
+        if (isBlank(request.getMessageBody()) && isBlank(request.getMediaUrl()) && isBlank(request.getContentSid())) {
+            return badRequest("Enter a message, an image, or a template");
+        }
         try {
-            // Validate tenant ID is present
-            if (request.getTenantId() == null || request.getTenantId().trim().isEmpty()) {
-                throw new BadRequestAlertException("Tenant ID is required", ENTITY_NAME, "tenantidrequired");
-            }
-
-            // Validate recipient phone number
-            if (request.getTo() == null || request.getTo().trim().isEmpty()) {
-                throw new BadRequestAlertException("Recipient phone number is required", ENTITY_NAME, "recipientrequired");
-            }
-
-            // Validate message content
-            if (request.getMessageBody() == null || request.getMessageBody().trim().isEmpty()) {
-                throw new BadRequestAlertException("Message body is required", ENTITY_NAME, "messagebodyrequired");
-            }
-
-            TwilioWhatsAppResponseDTO result = twilioWhatsAppService.sendMessage(request.getTenantId(), request);
-
-            LOG.info("Successfully sent WhatsApp message for tenant: {}", request.getTenantId());
-            return ResponseEntity.ok(result);
-        } catch (RuntimeException e) {
-            LOG.error("Failed to send WhatsApp message: {}", e.getMessage(), e);
-            throw new BadRequestAlertException("Failed to send WhatsApp message: " + e.getMessage(), ENTITY_NAME, "sendmessageerror");
+            return ResponseEntity.ok(twilioWhatsAppService.sendMessage(request.getTenantId(), request));
+        } catch (WhatsAppRateLimitException e) {
+            return ResponseEntity.status(429).body(Map.of("message", e.getMessage()));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return badRequest(e.getMessage());
         }
     }
 
     /**
-     * {@code POST /api/whatsapp/send-bulk} : Send bulk WhatsApp messages.
-     *
-     * @param request The bulk message request containing tenantId and message
-     *                details
-     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and the
-     *         response in body
+     * {@code POST /api/whatsapp/send-bulk} : Queue a bulk WhatsApp send. Returns at once with the campaign id;
+     * the service sends one message at a time in the background (see GET /campaigns/{id}/progress).
      */
     @PostMapping("/send-bulk")
-    public ResponseEntity<TwilioWhatsAppBulkResponseDTO> sendBulkMessages(@Valid @RequestBody TwilioWhatsAppBulkRequestDTO request) {
-        LOG.debug("REST request to send bulk WhatsApp messages: {}", request);
-
-        try {
-            // Validate tenant ID is present
-            if (request.getTenantId() == null || request.getTenantId().trim().isEmpty()) {
-                throw new BadRequestAlertException("Tenant ID is required", ENTITY_NAME, "tenantidrequired");
-            }
-
-            // Validate recipients list
-            if (request.getRecipients() == null || request.getRecipients().isEmpty()) {
-                throw new BadRequestAlertException("Recipients list is required", ENTITY_NAME, "recipientsrequired");
-            }
-
-            // Validate message content
-            if (request.getMessageBody() == null || request.getMessageBody().trim().isEmpty()) {
-                throw new BadRequestAlertException("Message body is required", ENTITY_NAME, "messagebodyrequired");
-            }
-
-            TwilioWhatsAppBulkResponseDTO result = twilioWhatsAppService.sendBulkMessages(request.getTenantId(), request);
-
-            LOG.info(
-                "Successfully sent bulk WhatsApp messages for tenant: {}, sent: {}, failed: {}",
-                request.getTenantId(),
-                result.getTotalSent(),
-                result.getTotalFailed()
-            );
-            return ResponseEntity.ok(result);
-        } catch (RuntimeException e) {
-            LOG.error("Failed to send bulk WhatsApp messages: {}", e.getMessage(), e);
-            throw new BadRequestAlertException(
-                "Failed to send bulk WhatsApp messages: " + e.getMessage(),
-                ENTITY_NAME,
-                "sendbulkmessageserror"
-            );
+    public ResponseEntity<?> sendBulkMessages(@Valid @RequestBody TwilioWhatsAppBulkRequestDTO request) {
+        LOG.debug("REST request to send bulk WhatsApp messages for tenant: {}", request.getTenantId());
+        if (isBlank(request.getTenantId())) {
+            return badRequest("Tenant ID is required");
         }
+        if (request.getRecipients() == null || request.getRecipients().isEmpty()) {
+            return badRequest("Add at least one recipient");
+        }
+        if (isBlank(request.getMessageBody()) && isBlank(request.getMediaUrl()) && isBlank(request.getContentSid())) {
+            return badRequest("Enter a message, an image, or a template");
+        }
+        try {
+            return ResponseEntity.ok(twilioWhatsAppService.sendBulkMessages(request.getTenantId(), request));
+        } catch (WhatsAppRateLimitException e) {
+            return ResponseEntity.status(429).body(Map.of("message", e.getMessage()));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return badRequest(e.getMessage());
+        }
+    }
+
+    private static ResponseEntity<Map<String, String>> badRequest(String message) {
+        return ResponseEntity.badRequest().body(Map.of("message", message == null ? "Bad request" : message));
+    }
+
+    /**
+     * {@code GET /api/whatsapp/campaigns/{campaignId}/progress} : Progress of a bulk send (whatsapp_log counts by status).
+     */
+    @GetMapping("/campaigns/{campaignId}/progress")
+    public ResponseEntity<Map<String, Object>> getCampaignProgress(@PathVariable Long campaignId, @RequestParam String tenantId) {
+        try {
+            return ResponseEntity.ok(twilioWhatsAppService.getCampaignProgress(tenantId, campaignId));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 
     /**

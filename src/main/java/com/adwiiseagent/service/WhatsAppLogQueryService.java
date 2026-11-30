@@ -6,7 +6,6 @@ import com.adwiiseagent.repository.WhatsAppLogRepository;
 import com.adwiiseagent.service.criteria.WhatsAppLogCriteria;
 import com.adwiiseagent.service.dto.WhatsAppLogDTO;
 import com.adwiiseagent.service.mapper.WhatsAppLogMapper;
-import jakarta.persistence.criteria.JoinType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -69,25 +68,40 @@ public class WhatsAppLogQueryService extends QueryService<WhatsAppLog> {
      */
     protected Specification<WhatsAppLog> createSpecification(WhatsAppLogCriteria criteria) {
         Specification<WhatsAppLog> specification = Specification.where(null);
-        if (criteria != null) {
-            // This has to be called first, because the distinct method returns null
-            specification =
-                Specification.allOf(
-                    Boolean.TRUE.equals(criteria.getDistinct()) ? distinct(criteria.getDistinct()) : null,
-                    buildRangeSpecification(criteria.getId(), WhatsAppLog_.id),
-                    buildStringSpecification(criteria.getTenantId(), WhatsAppLog_.tenantId),
-                    buildStringSpecification(criteria.getRecipientPhone(), WhatsAppLog_.recipientPhone),
-                    buildStringSpecification(criteria.getMessageBody(), WhatsAppLog_.messageBody),
-                    buildRangeSpecification(criteria.getSentAt(), WhatsAppLog_.sentAt),
-                    buildStringSpecification(criteria.getStatus(), WhatsAppLog_.status),
-                    buildStringSpecification(criteria.getType(), WhatsAppLog_.type),
-                    buildRangeSpecification(criteria.getCampaignId(), WhatsAppLog_.campaignId),
-                    buildStringSpecification(criteria.getMetadata(), WhatsAppLog_.metadata),
-                    buildSpecification(
-                        criteria.getCampaignId(),
-                        root -> root.join(WhatsAppLog_.campaign, JoinType.LEFT).get(CommunicationCampaign_.id)
-                    )
-                );
+        if (criteria == null) {
+            return specification;
+        }
+        // Each filter only when sent: the builders throw on a null filter (the old allOf form returned 500
+        // for any query that left a filter out, e.g. ?tenantId.equals=x).
+        if (Boolean.TRUE.equals(criteria.getDistinct())) {
+            specification = specification.and(distinct(true));
+        }
+        if (criteria.getId() != null) {
+            specification = specification.and(buildRangeSpecification(criteria.getId(), WhatsAppLog_.id));
+        }
+        if (criteria.getTenantId() != null) {
+            specification = specification.and(buildStringSpecification(criteria.getTenantId(), WhatsAppLog_.tenantId));
+        }
+        if (criteria.getRecipientPhone() != null) {
+            specification = specification.and(buildStringSpecification(criteria.getRecipientPhone(), WhatsAppLog_.recipientPhone));
+        }
+        if (criteria.getMessageBody() != null) {
+            specification = specification.and(buildStringSpecification(criteria.getMessageBody(), WhatsAppLog_.messageBody));
+        }
+        if (criteria.getSentAt() != null) {
+            specification = specification.and(buildRangeSpecification(criteria.getSentAt(), WhatsAppLog_.sentAt));
+        }
+        if (criteria.getStatus() != null) {
+            specification = specification.and(buildStringSpecification(criteria.getStatus(), WhatsAppLog_.status));
+        }
+        if (criteria.getType() != null) {
+            specification = specification.and(buildStringSpecification(criteria.getType(), WhatsAppLog_.type));
+        }
+        if (criteria.getCampaignId() != null) {
+            specification = specification.and(buildRangeSpecification(criteria.getCampaignId(), WhatsAppLog_.campaignId));
+        }
+        if (criteria.getMetadata() != null) {
+            specification = specification.and(buildStringSpecification(criteria.getMetadata(), WhatsAppLog_.metadata));
         }
         return specification;
     }

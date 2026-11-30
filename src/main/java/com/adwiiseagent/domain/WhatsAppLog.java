@@ -58,6 +58,25 @@ public class WhatsAppLog implements Serializable {
     @Column(name = "metadata", length = 8192)
     private String metadata;
 
+    @Size(max = 64)
+    @Column(name = "message_sid", length = 64)
+    private String messageSid;
+
+    @Size(max = 2048)
+    @Column(name = "media_url", length = 2048)
+    private String mediaUrl;
+
+    @Size(max = 50)
+    @Column(name = "error_code", length = 50)
+    private String errorCode;
+
+    @Size(max = 1024)
+    @Column(name = "error_message", length = 1024)
+    private String errorMessage;
+
+    @Column(name = "status_updated_at")
+    private ZonedDateTime statusUpdatedAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "campaign_id", insertable = false, updatable = false)
     @JsonIgnoreProperties(value = { "createdBy" }, allowSetters = true)
@@ -167,6 +186,46 @@ public class WhatsAppLog implements Serializable {
 
     public void setCampaignId(Long campaignId) {
         this.campaignId = campaignId;
+    }
+
+    public String getMessageSid() {
+        return this.messageSid;
+    }
+
+    public void setMessageSid(String messageSid) {
+        this.messageSid = messageSid;
+    }
+
+    public String getMediaUrl() {
+        return this.mediaUrl;
+    }
+
+    public void setMediaUrl(String mediaUrl) {
+        this.mediaUrl = mediaUrl;
+    }
+
+    public String getErrorCode() {
+        return this.errorCode;
+    }
+
+    public void setErrorCode(String errorCode) {
+        this.errorCode = errorCode;
+    }
+
+    public String getErrorMessage() {
+        return this.errorMessage;
+    }
+
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
+    }
+
+    public ZonedDateTime getStatusUpdatedAt() {
+        return this.statusUpdatedAt;
+    }
+
+    public void setStatusUpdatedAt(ZonedDateTime statusUpdatedAt) {
+        this.statusUpdatedAt = statusUpdatedAt;
     }
 
     public String getMetadata() {

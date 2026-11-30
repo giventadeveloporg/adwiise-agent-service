@@ -83,8 +83,9 @@ public class TwilioWhatsAppResponseDTO implements Serializable {
         this.metadata = metadata;
     }
 
+    /** Twilio accepted the message (it has a SID and did not fail). Initial status is usually QUEUED. */
     public boolean isSuccess() {
-        return "SENT".equals(status) || "DELIVERED".equals(status);
+        return messageId != null && !"FAILED".equals(status) && !"UNDELIVERED".equals(status);
     }
 
     @Override

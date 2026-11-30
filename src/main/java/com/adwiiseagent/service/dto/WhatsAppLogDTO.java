@@ -38,6 +38,20 @@ public class WhatsAppLogDTO implements Serializable {
     @Size(max = 8192)
     private String metadata;
 
+    @Size(max = 64)
+    private String messageSid;
+
+    @Size(max = 2048)
+    private String mediaUrl;
+
+    @Size(max = 50)
+    private String errorCode;
+
+    @Size(max = 1024)
+    private String errorMessage;
+
+    private ZonedDateTime statusUpdatedAt;
+
     private CommunicationCampaignDTO campaign;
 
     public Long getId() {
@@ -102,6 +116,46 @@ public class WhatsAppLogDTO implements Serializable {
 
     public void setCampaignId(Long campaignId) {
         this.campaignId = campaignId;
+    }
+
+    public String getMessageSid() {
+        return this.messageSid;
+    }
+
+    public void setMessageSid(String messageSid) {
+        this.messageSid = messageSid;
+    }
+
+    public String getMediaUrl() {
+        return this.mediaUrl;
+    }
+
+    public void setMediaUrl(String mediaUrl) {
+        this.mediaUrl = mediaUrl;
+    }
+
+    public String getErrorCode() {
+        return this.errorCode;
+    }
+
+    public void setErrorCode(String errorCode) {
+        this.errorCode = errorCode;
+    }
+
+    public String getErrorMessage() {
+        return this.errorMessage;
+    }
+
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
+    }
+
+    public ZonedDateTime getStatusUpdatedAt() {
+        return this.statusUpdatedAt;
+    }
+
+    public void setStatusUpdatedAt(ZonedDateTime statusUpdatedAt) {
+        this.statusUpdatedAt = statusUpdatedAt;
     }
 
     public String getMetadata() {

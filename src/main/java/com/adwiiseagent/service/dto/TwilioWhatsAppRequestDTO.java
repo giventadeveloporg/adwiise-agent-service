@@ -18,7 +18,6 @@ public class TwilioWhatsAppRequestDTO implements Serializable {
     @NotBlank(message = "Recipient phone number is required")
     private String to;
 
-    @NotBlank(message = "Message body is required")
     private String messageBody;
 
     private String templateId;
@@ -28,6 +27,10 @@ public class TwilioWhatsAppRequestDTO implements Serializable {
     private String mediaUrl;
 
     private String campaignId;
+
+    private String contentSid;
+
+    private Map<String, String> contentVariables;
 
     public TwilioWhatsAppRequestDTO() {}
 
@@ -90,6 +93,22 @@ public class TwilioWhatsAppRequestDTO implements Serializable {
 
     public void setCampaignId(String campaignId) {
         this.campaignId = campaignId;
+    }
+
+    public String getContentSid() {
+        return contentSid;
+    }
+
+    public void setContentSid(String contentSid) {
+        this.contentSid = contentSid;
+    }
+
+    public Map<String, String> getContentVariables() {
+        return contentVariables;
+    }
+
+    public void setContentVariables(Map<String, String> contentVariables) {
+        this.contentVariables = contentVariables;
     }
 
     @Override

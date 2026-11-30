@@ -2,7 +2,6 @@ package com.adwiiseagent.service.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 import java.io.Serializable;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +20,6 @@ public class TwilioWhatsAppBulkRequestDTO implements Serializable {
     @NotEmpty(message = "Recipients list cannot be empty")
     private List<String> recipients;
 
-    @NotNull(message = "Message body is required")
     private String messageBody;
 
     private String templateId;
@@ -31,6 +29,12 @@ public class TwilioWhatsAppBulkRequestDTO implements Serializable {
     private String mediaUrl;
 
     private String campaignId;
+
+    private String contentSid;
+
+    private Map<String, String> contentVariables;
+
+    private String campaignName;
 
     public TwilioWhatsAppBulkRequestDTO() {}
 
@@ -93,6 +97,30 @@ public class TwilioWhatsAppBulkRequestDTO implements Serializable {
 
     public void setCampaignId(String campaignId) {
         this.campaignId = campaignId;
+    }
+
+    public String getContentSid() {
+        return contentSid;
+    }
+
+    public void setContentSid(String contentSid) {
+        this.contentSid = contentSid;
+    }
+
+    public Map<String, String> getContentVariables() {
+        return contentVariables;
+    }
+
+    public void setContentVariables(Map<String, String> contentVariables) {
+        this.contentVariables = contentVariables;
+    }
+
+    public String getCampaignName() {
+        return campaignName;
+    }
+
+    public void setCampaignName(String campaignName) {
+        this.campaignName = campaignName;
     }
 
     @Override
