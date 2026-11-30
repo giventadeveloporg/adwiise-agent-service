@@ -216,23 +216,13 @@ class TwilioWhatsAppServiceTest {
     }
 
     @Test
-    void testGetApprovedTemplates() {
-        // When
-        List<TwilioTemplateDTO> result = twilioWhatsAppService.getApprovedTemplates("tenant_test_001");
+    void testGetApprovedTemplates_requiresWhatsAppOn() {
+        // Templates now come from Twilio's Content API, so only the guard is unit tested here.
+        tenantSettings.setEnableWhatsappIntegration(false);
 
-        // Then
-        assertThat(result).isNotNull();
-        assertThat(result).hasSize(2);
-
-        TwilioTemplateDTO template1 = result.get(0);
-        assertThat(template1.getId()).isEqualTo("ticket_confirmation");
-        assertThat(template1.getName()).isEqualTo("Ticket Confirmation");
-        assertThat(template1.getStatus()).isEqualTo("APPROVED");
-
-        TwilioTemplateDTO template2 = result.get(1);
-        assertThat(template2.getId()).isEqualTo("event_reminder");
-        assertThat(template2.getName()).isEqualTo("Event Reminder");
-        assertThat(template2.getStatus()).isEqualTo("APPROVED");
+        assertThatThrownBy(() -> twilioWhatsAppService.getApprovedTemplates("tenant_test_001"))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("turned off");
     }
 
     @Test

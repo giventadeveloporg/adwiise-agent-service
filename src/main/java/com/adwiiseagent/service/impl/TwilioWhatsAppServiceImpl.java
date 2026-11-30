@@ -16,6 +16,7 @@ import com.twilio.http.TwilioRestClient;
 import com.twilio.rest.api.v2010.Account;
 import com.twilio.rest.api.v2010.account.Message;
 import com.twilio.rest.api.v2010.account.MessageCreator;
+import com.twilio.rest.content.v1.ContentAndApprovals;
 import com.twilio.type.PhoneNumber;
 import jakarta.annotation.PreDestroy;
 import java.time.ZonedDateTime;
@@ -354,37 +355,67 @@ public class TwilioWhatsAppServiceImpl implements TwilioWhatsAppService {
         }
     }
 
+    /**
+     * Templates from the Twilio Content Template Builder of the account this tenant sends with, with their
+     * WhatsApp approval status (APPROVED, PENDING, REJECTED, UNSUBMITTED). Only APPROVED ones can start a
+     * conversation outside the 24 hour window. Send one with contentSid = id and contentVariables {"1": ...}.
+     */
     @Override
+    @Transactional(readOnly = true)
     public List<TwilioTemplateDTO> getApprovedTemplates(String tenantId) {
-        LOG.debug("Getting approved templates for tenant: {}", tenantId);
-
-        // Note: In a real implementation, you would call Twilio's template API
-        // For now, returning mock data
+        SendCredentials credentials = resolveSendCredentials(tenantId);
         List<TwilioTemplateDTO> templates = new ArrayList<>();
-
-        // Add some default templates
-        TwilioTemplateDTO template1 = new TwilioTemplateDTO();
-        template1.setId("ticket_confirmation");
-        template1.setName("Ticket Confirmation");
-        template1.setContent("Hello {{userName}}, your ticket for {{eventName}} is confirmed!");
-        template1.setCategory("UTILITY");
-        template1.setStatus("APPROVED");
-        template1.setLanguage("en");
-        template1.setParameters(Arrays.asList("userName", "eventName"));
-        templates.add(template1);
-
-        TwilioTemplateDTO template2 = new TwilioTemplateDTO();
-        template2.setId("event_reminder");
-        template2.setName("Event Reminder");
-        template2.setContent("Reminder: {{eventName}} is tomorrow at {{eventTime}}!");
-        template2.setCategory("UTILITY");
-        template2.setStatus("APPROVED");
-        template2.setLanguage("en");
-        template2.setParameters(Arrays.asList("eventName", "eventTime"));
-        templates.add(template2);
-
-        LOG.debug("Retrieved {} approved templates for tenant: {}", templates.size(), tenantId);
+        for (ContentAndApprovals c : ContentAndApprovals.reader().limit(200).read(credentials.client)) {
+            TwilioTemplateDTO t = new TwilioTemplateDTO();
+            t.setId(c.getSid());
+            t.setName(c.getFriendlyName());
+            t.setLanguage(c.getLanguage());
+            t.setTenantId(tenantId);
+            t.setCreatedAt(c.getDateCreated());
+            t.setUpdatedAt(c.getDateUpdated());
+            Map<String, Object> approval = whatsappApproval(c.getApprovalRequests());
+            Object status = approval.get("status");
+            t.setStatus(
+                status == null || String.valueOf(status).isBlank() ? "UNSUBMITTED" : String.valueOf(status).toUpperCase(Locale.ROOT)
+            );
+            Object category = approval.get("category");
+            t.setCategory(category == null ? null : String.valueOf(category));
+            t.setContent(templateBody(c.getTypes()));
+            List<String> variables = c.getVariables() == null ? new ArrayList<>() : new ArrayList<>(c.getVariables().keySet());
+            variables.sort(Comparator.comparing((String v) -> v.length()).thenComparing(Comparator.naturalOrder()));
+            t.setParameters(variables);
+            templates.add(t);
+        }
         return templates;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> whatsappApproval(Map<String, Object> approvalRequests) {
+        if (approvalRequests == null) {
+            return Map.of();
+        }
+        Object whatsapp = approvalRequests.get("whatsapp");
+        if (whatsapp instanceof Map) {
+            return (Map<String, Object>) whatsapp;
+        }
+        return approvalRequests; // the list API may return the WhatsApp approval directly
+    }
+
+    /** The template's body text (twilio/text, or the body of its first rich type). */
+    @SuppressWarnings("unchecked")
+    private static String templateBody(Map<String, Object> types) {
+        if (types == null || types.isEmpty()) {
+            return null;
+        }
+        Object text = types.get("twilio/text");
+        if (text == null) {
+            text = types.values().iterator().next();
+        }
+        if (text instanceof Map) {
+            Object body = ((Map<String, Object>) text).get("body");
+            return body == null ? null : String.valueOf(body);
+        }
+        return null;
     }
 
     @Override
