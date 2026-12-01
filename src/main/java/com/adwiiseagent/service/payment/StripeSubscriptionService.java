@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -38,6 +39,9 @@ public class StripeSubscriptionService {
     private static final Logger log = LoggerFactory.getLogger(StripeSubscriptionService.class);
 
     private final MembershipStripeAccountResolver accountResolver;
+
+    @Value("${stripe.membership.environment:local}")
+    private String membershipEnvironment;
 
     public StripeSubscriptionService(MembershipStripeAccountResolver accountResolver) {
         this.accountResolver = accountResolver;
@@ -202,6 +206,7 @@ public class StripeSubscriptionService {
             Map<String, String> md = metadata == null ? new HashMap<>() : new HashMap<>(metadata);
             md.put("tenantId", tenantId);
             md.put("stripeAccountMode", MembershipStripeAccountResolver.normalize(mode));
+            md.put("appEnvironment", membershipEnvironment);
 
             SessionCreateParams.SubscriptionData.Builder subscriptionData = SessionCreateParams.SubscriptionData
                 .builder()

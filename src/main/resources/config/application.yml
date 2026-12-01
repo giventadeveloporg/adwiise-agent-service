@@ -285,6 +285,10 @@ stripe:
     secret-key: ${STRIPE_PLATFORM_SECRET_KEY:}
     publishable-key: ${STRIPE_PLATFORM_PUBLISHABLE_KEY:}
     membership-webhook-secret: ${STRIPE_PLATFORM_MEMBERSHIP_WEBHOOK_SECRET:}
+  # Tag written on membership checkouts. Dev and prod share the live platform account, so each
+  # backend skips membership webhooks tagged for the other environment.
+  membership:
+    environment: ${STRIPE_MEMBERSHIP_ENVIRONMENT:${spring.profiles.active:local}}
 # url prefix for host http://localhost:3000/admin
 qrcode:
   scan-host:

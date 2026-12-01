@@ -240,6 +240,37 @@ jobs:
             echo "RETAIL_ENGINE_BASE_URL not set in GitHub environment; left existing task-def value (if any)."
           fi
 
+      # Membership webhooks from the platform Stripe account (2026-12-01). The signing secret lives in the
+      # environment's Secrets Manager application secret (key STRIPE_PLATFORM_MEMBERSHIP_WEBHOOK_SECRET) and is
+      # mapped into the container from the same secret ARN the other application secrets use.
+      - name: Map platform membership webhook secret into ECS task definition
+        env:
+          CONTAINER_NAME: ${{ env.CONTAINER_NAME }}
+        run: |
+          jq --arg container "$CONTAINER_NAME" '
+            .containerDefinitions = [
+              .containerDefinitions[] |
+              if .name == $container then
+                (([.secrets // [] | .[] | select(.name == "PAYMENT_ENCRYPTION_KEY") | .valueFrom] | first // "")
+                  | sub(":PAYMENT_ENCRYPTION_KEY::$"; "")) as $appSecret |
+                if ($appSecret | length) > 0 then
+                  .secrets = (
+                    ((.secrets // []) | map(select(.name != "STRIPE_PLATFORM_MEMBERSHIP_WEBHOOK_SECRET"))) +
+                    [{"name": "STRIPE_PLATFORM_MEMBERSHIP_WEBHOOK_SECRET", "valueFrom": ($appSecret + ":STRIPE_PLATFORM_MEMBERSHIP_WEBHOOK_SECRET::")}]
+                  )
+                else .
+                end
+              else .
+              end
+            ]
+            ' task-definition.json > task-definition-membership.json
+          mv task-definition-membership.json task-definition.json
+          if jq -e --arg container "$CONTAINER_NAME" '.containerDefinitions[] | select(.name == $container) | .secrets[]? | select(.name == "STRIPE_PLATFORM_MEMBERSHIP_WEBHOOK_SECRET")' task-definition.json > /dev/null; then
+            echo "Mapped STRIPE_PLATFORM_MEMBERSHIP_WEBHOOK_SECRET from the application secret into container '$CONTAINER_NAME'."
+          else
+            echo "PAYMENT_ENCRYPTION_KEY mapping not found; STRIPE_PLATFORM_MEMBERSHIP_WEBHOOK_SECRET not mapped."
+          fi
+
       # Public https base URL Calendly posts appointment bookings to (<base>/api/webhooks/calendly/<id>).
       - name: Sync profile booking webhook URL into ECS task definition
         env:

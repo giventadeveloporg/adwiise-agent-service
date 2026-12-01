@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -44,6 +45,9 @@ public class MembershipStripeWebhookService {
     private final StripeSubscriptionWebhookHandler subscriptionWebhookHandler;
     private final StripeWebhookEventRepository stripeWebhookEventRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    @Value("${stripe.membership.environment:local}")
+    private String membershipEnvironment;
 
     public MembershipStripeWebhookService(
         MembershipStripeAccountResolver accountResolver,
@@ -111,7 +115,7 @@ public class MembershipStripeWebhookService {
             return result;
         }
 
-        if (!HANDLED_TYPES.contains(event.getType()) || !isMembershipObject(payload, event.getType())) {
+        if (!HANDLED_TYPES.contains(event.getType()) || !isMembershipObject(payload, event.getType()) || isOtherEnvironment(payload)) {
             finish(record, StripeWebhookEvent.STATUS_SKIPPED, null);
             result.put("processed", false);
             return result;
@@ -151,6 +155,19 @@ public class MembershipStripeWebhookService {
         }
         JsonNode metadata = object(payload).path("metadata");
         return metadata.hasNonNull("membershipPlanId");
+    }
+
+    /**
+     * Dev and prod share the live platform Stripe account and each has its own webhook endpoint, so both
+     * receive every event. A checkout tagged for the other environment's backend is skipped here.
+     */
+    private boolean isOtherEnvironment(String payload) {
+        JsonNode node = object(payload);
+        String tag = node.path("metadata").path("appEnvironment").asText(null);
+        if (tag == null || tag.isBlank()) {
+            tag = node.path("subscription_details").path("metadata").path("appEnvironment").asText(null);
+        }
+        return tag != null && !tag.isBlank() && !tag.equals(membershipEnvironment);
     }
 
     private String unverifiedTenantId(String payload) {
