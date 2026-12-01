@@ -135,7 +135,8 @@ public class StripeSubscriptionWebhookHandler {
                 tenantId,
                 userProfileId,
                 membershipPlanId,
-                null // Stripe Subscription object not available, will use defaults
+                null, // Stripe Subscription object not available, will use defaults
+                metadata.get("stripeAccountMode")
             );
 
             log.info(
@@ -225,7 +226,8 @@ public class StripeSubscriptionWebhookHandler {
                 tenantId,
                 userProfileId,
                 membershipPlanId,
-                stripeSubscription
+                stripeSubscription,
+                metadata.get("stripeAccountMode")
             );
 
             log.info(

@@ -66,6 +66,19 @@ public interface MembershipSubscriptionRepository
         @Param("tenantId") String tenantId
     );
 
+    /** Latest subscription of a member in one of the given statuses. */
+    Optional<MembershipSubscription> findFirstByTenantIdAndUserProfile_IdAndSubscriptionStatusInOrderByCreatedAtDesc(
+        String tenantId,
+        Long userProfileId,
+        List<String> statuses
+    );
+
+    /** Latest subscription of a member that has a Stripe customer (for the billing portal). */
+    Optional<MembershipSubscription> findFirstByTenantIdAndUserProfile_IdAndStripeCustomerIdIsNotNullOrderByCreatedAtDesc(
+        String tenantId,
+        Long userProfileId
+    );
+
     /**
      * Find subscriptions expiring soon (for trial expiration notifications, etc.)
      */

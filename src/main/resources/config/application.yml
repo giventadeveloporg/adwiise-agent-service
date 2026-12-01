@@ -277,6 +277,14 @@ twilio:
   account-sid: ${TWILIO_ACCOUNT_SID:test-twilio-sid}
   auth-token: ${TWILIO_AUTH_TOKEN:test-twilio-token}
   whatsapp-from: ${TWILIO_WHATSAPP_FROM:whatsapp:+10000000000} # e.g., 'whatsapp:+14155238886'
+# Platform Stripe account for membership payments when tenant_settings.membership_stripe_account_mode = PLATFORM.
+# Empty secret key = use the tenant's payment_provider_config STRIPE row (which holds the platform keys today).
+# The membership webhook secret is the whsec_ of the platform account's endpoint for /api/webhooks/stripe/membership.
+stripe:
+  platform:
+    secret-key: ${STRIPE_PLATFORM_SECRET_KEY:}
+    publishable-key: ${STRIPE_PLATFORM_PUBLISHABLE_KEY:}
+    membership-webhook-secret: ${STRIPE_PLATFORM_MEMBERSHIP_WEBHOOK_SECRET:}
 # url prefix for host http://localhost:3000/admin
 qrcode:
   scan-host:

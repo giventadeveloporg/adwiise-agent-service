@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Membership payments through the platform Stripe account or the tenant's own Stripe account.
+        Same SQL as adwiise-agent-database-repo SQLS/migrations/20261201090000_membership_stripe_accounts.sql.
+        Safe to run twice.
+    -->
+    <changeSet id="20261201090000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_settings"/>
+            <tableExists tableName="membership_subscription"/>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE public.tenant_settings ADD COLUMN IF NOT EXISTS membership_stripe_account_mode character varying(20) DEFAULT 'PLATFORM' NOT NULL;
+ALTER TABLE public.membership_plan ADD COLUMN IF NOT EXISTS stripe_account_mode character varying(20);
+ALTER TABLE public.membership_subscription ADD COLUMN IF NOT EXISTS stripe_account_mode character varying(20) DEFAULT 'PLATFORM' NOT NULL;
+
+-- Existing Stripe prices were created in the platform account.
+UPDATE public.membership_plan
+   SET stripe_account_mode = 'PLATFORM'
+ WHERE stripe_account_mode IS NULL
+   AND (stripe_price_id IS NOT NULL OR stripe_product_id IS NOT NULL);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'check_tenant_settings_membership_stripe_account_mode') THEN
+        ALTER TABLE public.tenant_settings
+            ADD CONSTRAINT check_tenant_settings_membership_stripe_account_mode CHECK (membership_stripe_account_mode IN ('PLATFORM', 'TENANT'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'check_membership_plan_stripe_account_mode') THEN
+        ALTER TABLE public.membership_plan
+            ADD CONSTRAINT check_membership_plan_stripe_account_mode CHECK (stripe_account_mode IS NULL OR stripe_account_mode IN ('PLATFORM', 'TENANT'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'check_membership_subscription_stripe_account_mode') THEN
+        ALTER TABLE public.membership_subscription
+            ADD CONSTRAINT check_membership_subscription_stripe_account_mode CHECK (stripe_account_mode IN ('PLATFORM', 'TENANT'));
+    END IF;
+END $$;
+
+COMMENT ON COLUMN public.tenant_settings.membership_stripe_account_mode IS 'PLATFORM = membership payments go to the platform Stripe account. TENANT = the tenant''s own Stripe account (membership_stripe_account).';
+COMMENT ON COLUMN public.membership_plan.stripe_account_mode IS 'Stripe account that owns stripe_price_id and stripe_product_id: PLATFORM or TENANT. NULL = no Stripe price yet.';
+COMMENT ON COLUMN public.membership_subscription.stripe_account_mode IS 'Stripe account the subscription lives in: PLATFORM or TENANT. Billing, cancel and webhooks use this account.';
+
+-- One live subscription per member per tenant. Skipped (with a notice) if duplicates already exist,
+-- so they can be cleaned up first.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'ux_membership_subscription__tenant_user_live') THEN
+        IF EXISTS (
+            SELECT 1
+              FROM public.membership_subscription
+             WHERE subscription_status IN ('ACTIVE', 'TRIAL', 'PAST_DUE')
+             GROUP BY tenant_id, user_profile_id
+            HAVING count(*) > 1
+        ) THEN
+            RAISE NOTICE 'ux_membership_subscription__tenant_user_live not created: some members have more than one live subscription';
+        ELSE
+            CREATE UNIQUE INDEX ux_membership_subscription__tenant_user_live
+                ON public.membership_subscription (tenant_id, user_profile_id)
+                WHERE subscription_status IN ('ACTIVE', 'TRIAL', 'PAST_DUE');
+        END IF;
+    END IF;
+END $$;
+
+CREATE SEQUENCE IF NOT EXISTS public.membership_stripe_account_id_seq
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    START WITH 1
+    CACHE 1;
+
+CREATE TABLE IF NOT EXISTS public.membership_stripe_account (
+    id bigint DEFAULT nextval('public.membership_stripe_account_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    publishable_key character varying(500),
+    secret_key_encrypted text,
+    webhook_secret_encrypted text,
+    stripe_account_id character varying(255),
+    stripe_account_name character varying(255),
+    verified_at timestamp without time zone,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT membership_stripe_account_pkey PRIMARY KEY (id),
+    CONSTRAINT ux_membership_stripe_account__tenant_id UNIQUE (tenant_id),
+    CONSTRAINT fk_membership_stripe_account__tenant_id FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+DROP TRIGGER IF EXISTS trg_membership_stripe_account_updated_at ON public.membership_stripe_account;
+CREATE TRIGGER trg_membership_stripe_account_updated_at
+    BEFORE UPDATE ON public.membership_stripe_account
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+COMMENT ON TABLE public.membership_stripe_account IS 'Tenant''s own Stripe account for membership payments (used when tenant_settings.membership_stripe_account_mode = TENANT).';
+COMMENT ON COLUMN public.membership_stripe_account.secret_key_encrypted IS 'Tenant Stripe secret or restricted key, AES-256-GCM encrypted by the service. Never returned by the API.';
+COMMENT ON COLUMN public.membership_stripe_account.webhook_secret_encrypted IS 'Signing secret (whsec_) of the membership webhook endpoint in the tenant''s Stripe account, encrypted. Never returned by the API.';
+COMMENT ON COLUMN public.membership_stripe_account.stripe_account_id IS 'Stripe account id (acct_...) read back from Stripe by the connection check.';
+COMMENT ON COLUMN public.membership_stripe_account.verified_at IS 'Last successful connection check with the saved secret key.';
+
+CREATE SEQUENCE IF NOT EXISTS public.stripe_webhook_event_id_seq
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    START WITH 1
+    CACHE 1;
+
+CREATE TABLE IF NOT EXISTS public.stripe_webhook_event (
+    id bigint DEFAULT nextval('public.stripe_webhook_event_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255),
+    stripe_event_id character varying(255) NOT NULL,
+    event_type character varying(100) NOT NULL,
+    stripe_account_mode character varying(20),
+    stripe_object_id character varying(255),
+    processing_status character varying(20) DEFAULT 'RECEIVED' NOT NULL,
+    error_message text,
+    received_at timestamp without time zone DEFAULT now() NOT NULL,
+    processed_at timestamp without time zone,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT stripe_webhook_event_pkey PRIMARY KEY (id),
+    CONSTRAINT ux_stripe_webhook_event__event_id UNIQUE (stripe_event_id),
+    CONSTRAINT check_stripe_webhook_event_status CHECK (processing_status IN ('RECEIVED', 'PROCESSED', 'FAILED', 'SKIPPED')),
+    CONSTRAINT check_stripe_webhook_event_account_mode CHECK (stripe_account_mode IS NULL OR stripe_account_mode IN ('PLATFORM', 'TENANT'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_stripe_webhook_event_tenant ON public.stripe_webhook_event(tenant_id, received_at DESC);
+
+DROP TRIGGER IF EXISTS trg_stripe_webhook_event_updated_at ON public.stripe_webhook_event;
+CREATE TRIGGER trg_stripe_webhook_event_updated_at
+    BEFORE UPDATE ON public.stripe_webhook_event
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+COMMENT ON TABLE public.stripe_webhook_event IS 'Membership Stripe webhooks received by the service; stripe_event_id is unique so a redelivered event is processed once.';
+COMMENT ON COLUMN public.stripe_webhook_event.stripe_account_mode IS 'Account whose signing secret verified the event: PLATFORM or TENANT.';
+
+SELECT pg_catalog.setval('public.membership_stripe_account_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM public.membership_stripe_account), 1), 1), true);
+SELECT pg_catalog.setval('public.stripe_webhook_event_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM public.stripe_webhook_event), 1), 1), true);
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

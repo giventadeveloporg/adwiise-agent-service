@@ -112,6 +112,12 @@ public class TenantSettings implements Serializable {
     @Column(name = "whatsapp_credentials_verified_at")
     private ZonedDateTime whatsappCredentialsVerifiedAt;
 
+    /** PLATFORM = membership payments go to the platform Stripe account, TENANT = the tenant's own (membership_stripe_account). */
+    @NotNull
+    @Size(max = 20)
+    @Column(name = "membership_stripe_account_mode", length = 20, nullable = false)
+    private String membershipStripeAccountMode = "PLATFORM";
+
     @Size(max = 1048)
     @Column(name = "whatsapp_webhook_url", length = 1048)
     private String whatsappWebhookUrl;
@@ -1277,6 +1283,14 @@ public class TenantSettings implements Serializable {
 
     public void setWhatsappSenderMode(String whatsappSenderMode) {
         this.whatsappSenderMode = whatsappSenderMode;
+    }
+
+    public String getMembershipStripeAccountMode() {
+        return this.membershipStripeAccountMode;
+    }
+
+    public void setMembershipStripeAccountMode(String membershipStripeAccountMode) {
+        this.membershipStripeAccountMode = membershipStripeAccountMode;
     }
 
     public ZonedDateTime getWhatsappCredentialsVerifiedAt() {

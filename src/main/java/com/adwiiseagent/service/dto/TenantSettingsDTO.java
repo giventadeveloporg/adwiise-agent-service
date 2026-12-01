@@ -82,6 +82,10 @@ public class TenantSettingsDTO implements Serializable {
     @Size(max = 20)
     private String whatsappSenderMode;
 
+    /** PLATFORM (platform Stripe account) or TENANT (tenant's own Stripe account) for membership payments. */
+    @Size(max = 20)
+    private String membershipStripeAccountMode;
+
     /** Read-only: last successful check of the tenant's own Twilio account and sender. */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private ZonedDateTime whatsappCredentialsVerifiedAt;
@@ -578,6 +582,14 @@ public class TenantSettingsDTO implements Serializable {
 
     public void setTwilioAuthTokenSet(Boolean twilioAuthTokenSet) {
         this.twilioAuthTokenSet = twilioAuthTokenSet;
+    }
+
+    public String getMembershipStripeAccountMode() {
+        return this.membershipStripeAccountMode;
+    }
+
+    public void setMembershipStripeAccountMode(String membershipStripeAccountMode) {
+        this.membershipStripeAccountMode = membershipStripeAccountMode;
     }
 
     public String getWhatsappSenderMode() {
@@ -1351,6 +1363,7 @@ public class TenantSettingsDTO implements Serializable {
                 ", twilioAuthToken='" + getTwilioAuthToken() + "'" +
                 ", twilioWhatsappFrom='" + getTwilioWhatsappFrom() + "'" +
                 ", whatsappSenderMode='" + getWhatsappSenderMode() + "'" +
+            ", membershipStripeAccountMode='" + getMembershipStripeAccountMode() + "'" +
                 ", whatsappWebhookUrl='" + getWhatsappWebhookUrl() + "'" +
                 ", whatsappWebhookToken='" + getWhatsappWebhookToken() + "'" +
                 ", emailFooterHtmlUrl='" + getEmailFooterHtmlUrl() + "'" +

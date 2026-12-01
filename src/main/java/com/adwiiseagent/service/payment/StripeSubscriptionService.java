@@ -1,15 +1,14 @@
 package com.adwiiseagent.service.payment;
 
 import com.adwiiseagent.domain.MembershipPlan;
-import com.adwiiseagent.domain.enumeration.PaymentProvider;
-import com.adwiiseagent.service.payment.PaymentProviderConfigService;
-import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
+import com.stripe.model.Account;
 import com.stripe.model.Customer;
 import com.stripe.model.Price;
 import com.stripe.model.Product;
 import com.stripe.model.Subscription;
 import com.stripe.model.checkout.Session;
+import com.stripe.net.RequestOptions;
 import com.stripe.param.CustomerCreateParams;
 import com.stripe.param.CustomerSearchParams;
 import com.stripe.param.PriceCreateParams;
@@ -18,77 +17,60 @@ import com.stripe.param.SubscriptionCancelParams;
 import com.stripe.param.SubscriptionCreateParams;
 import com.stripe.param.SubscriptionUpdateParams;
 import com.stripe.param.checkout.SessionCreateParams;
+import com.stripe.param.checkout.SessionRetrieveParams;
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * Service for managing Stripe subscriptions.
- * Handles customer creation, subscription creation/update/cancellation, and Stripe product/price management.
+ * Stripe calls for membership subscriptions.
+ *
+ * Every method takes the Stripe account mode (PLATFORM or TENANT, see {@link MembershipStripeAccountResolver})
+ * and sends its own API key with the request, so concurrent tenants on different accounts never share
+ * the global {@code Stripe.apiKey}.
  */
 @Service
 public class StripeSubscriptionService {
 
     private static final Logger log = LoggerFactory.getLogger(StripeSubscriptionService.class);
 
-    private final PaymentProviderConfigService configService;
+    private final MembershipStripeAccountResolver accountResolver;
 
-    public StripeSubscriptionService(PaymentProviderConfigService configService) {
-        this.configService = configService;
+    public StripeSubscriptionService(MembershipStripeAccountResolver accountResolver) {
+        this.accountResolver = accountResolver;
     }
 
-    /**
-     * Initialize Stripe API key for tenant.
-     */
-    private void initStripe(String tenantId) throws PaymentException {
-        Map<String, Object> config = configService
-            .getProviderConfig(tenantId, PaymentProvider.STRIPE)
-            .orElseThrow(() -> new PaymentException("STRIPE_CONFIG_ERROR", "Stripe configuration not found for tenant: " + tenantId));
-
-        String apiKey = (String) config.get("secretKey");
-        if (apiKey == null || apiKey.isEmpty()) {
-            throw new PaymentException("STRIPE_CONFIG_ERROR", "Stripe secret key not configured for tenant: " + tenantId);
-        }
-        Stripe.apiKey = apiKey;
+    private RequestOptions options(String tenantId, String mode) throws PaymentException {
+        return accountResolver.requestOptions(tenantId, mode);
     }
 
     // ==================== CUSTOMER MANAGEMENT ====================
 
-    /**
-     * Create or retrieve a Stripe customer.
-     *
-     * @param tenantId Tenant ID
-     * @param email Customer email
-     * @param name Customer name
-     * @param userProfileId User profile ID for metadata
-     * @return Stripe customer ID
-     */
-    public String createOrRetrieveCustomer(String tenantId, String email, String name, Long userProfileId) throws PaymentException {
+    /** Find the Stripe customer with this email in the account, or create one. */
+    public String createOrRetrieveCustomer(String tenantId, String mode, String email, String name, Long userProfileId)
+        throws PaymentException {
         try {
-            initStripe(tenantId);
+            RequestOptions opts = options(tenantId, mode);
 
-            // Search for existing customer by email
-            CustomerSearchParams searchParams = CustomerSearchParams.builder().setQuery("email:'" + email + "'").setLimit(1L).build();
-
-            var searchResult = Customer.search(searchParams);
+            CustomerSearchParams searchParams = CustomerSearchParams
+                .builder()
+                .setQuery("email:'" + email.replace("'", "\\'") + "'")
+                .setLimit(1L)
+                .build();
+            var searchResult = Customer.search(searchParams, opts);
             if (!searchResult.getData().isEmpty()) {
                 String existingCustomerId = searchResult.getData().get(0).getId();
-                log.info("Found existing Stripe customer {} for email {}", existingCustomerId, email);
+                log.info("Found existing Stripe customer {} for tenant {}", existingCustomerId, tenantId);
                 return existingCustomerId;
             }
 
-            // Create new customer
             CustomerCreateParams.Builder customerParams = CustomerCreateParams.builder().setEmail(email);
-
             if (name != null && !name.isEmpty()) {
                 customerParams.setName(name);
             }
-
-            // Add metadata
             Map<String, String> metadata = new HashMap<>();
             metadata.put("tenantId", tenantId);
             if (userProfileId != null) {
@@ -96,22 +78,18 @@ public class StripeSubscriptionService {
             }
             customerParams.putAllMetadata(metadata);
 
-            Customer customer = Customer.create(customerParams.build());
-            log.info("Created Stripe customer {} for email {}", customer.getId(), email);
+            Customer customer = Customer.create(customerParams.build(), opts);
+            log.info("Created Stripe customer {} for tenant {}", customer.getId(), tenantId);
             return customer.getId();
         } catch (StripeException e) {
-            log.error("Failed to create/retrieve Stripe customer for email {}: {}", email, e.getMessage(), e);
+            log.error("Failed to create/retrieve Stripe customer for tenant {}: {}", tenantId, e.getMessage(), e);
             throw new PaymentException("STRIPE_ERROR", "Failed to create Stripe customer: " + e.getMessage(), e);
         }
     }
 
-    /**
-     * Retrieve a Stripe customer by ID.
-     */
-    public Customer retrieveCustomer(String tenantId, String customerId) throws PaymentException {
+    public Customer retrieveCustomer(String tenantId, String mode, String customerId) throws PaymentException {
         try {
-            initStripe(tenantId);
-            return Customer.retrieve(customerId);
+            return Customer.retrieve(customerId, options(tenantId, mode));
         } catch (StripeException e) {
             log.error("Failed to retrieve Stripe customer {}: {}", customerId, e.getMessage(), e);
             throw new PaymentException("STRIPE_ERROR", "Failed to retrieve Stripe customer: " + e.getMessage(), e);
@@ -121,29 +99,25 @@ public class StripeSubscriptionService {
     // ==================== PRODUCT/PRICE MANAGEMENT ====================
 
     /**
-     * Create Stripe Product and Price for a membership plan.
+     * Create a Stripe Product and Price for a membership plan in the given account.
      *
-     * @param tenantId Tenant ID
-     * @param plan Membership plan
-     * @return Map containing stripeProductId and stripePriceId
+     * @return map with stripeProductId and stripePriceId
      */
-    public Map<String, String> createProductAndPrice(String tenantId, MembershipPlan plan) throws PaymentException {
+    public Map<String, String> createProductAndPrice(String tenantId, String mode, MembershipPlan plan) throws PaymentException {
         try {
-            initStripe(tenantId);
+            RequestOptions opts = options(tenantId, mode);
 
-            // Create Product
-            ProductCreateParams productParams = ProductCreateParams
+            ProductCreateParams.Builder productParams = ProductCreateParams
                 .builder()
                 .setName(plan.getPlanName())
-                .setDescription(plan.getDescription())
                 .putMetadata("tenantId", tenantId)
-                .putMetadata("planCode", plan.getPlanCode())
-                .build();
+                .putMetadata("planCode", plan.getPlanCode());
+            if (plan.getDescription() != null && !plan.getDescription().isBlank()) {
+                productParams.setDescription(plan.getDescription());
+            }
+            Product product = Product.create(productParams.build(), opts);
+            log.info("Created Stripe product {} for plan {} ({})", product.getId(), plan.getPlanCode(), mode);
 
-            Product product = Product.create(productParams);
-            log.info("Created Stripe product {} for plan {}", product.getId(), plan.getPlanCode());
-
-            // Create Price
             PriceCreateParams.Builder priceParamsBuilder = PriceCreateParams
                 .builder()
                 .setProduct(product.getId())
@@ -152,14 +126,18 @@ public class StripeSubscriptionService {
                 .putMetadata("tenantId", tenantId)
                 .putMetadata("planId", plan.getId().toString());
 
-            // Set recurring interval based on billing interval
             if (!"ONE_TIME".equals(plan.getBillingInterval())) {
-                PriceCreateParams.Recurring.Interval interval = mapBillingIntervalToStripe(plan.getBillingInterval());
-                priceParamsBuilder.setRecurring(PriceCreateParams.Recurring.builder().setInterval(interval).build());
+                PriceCreateParams.Recurring.Builder recurring = PriceCreateParams.Recurring
+                    .builder()
+                    .setInterval(mapBillingIntervalToStripe(plan.getBillingInterval()));
+                if ("QUARTERLY".equalsIgnoreCase(plan.getBillingInterval())) {
+                    recurring.setIntervalCount(3L);
+                }
+                priceParamsBuilder.setRecurring(recurring.build());
             }
 
-            Price price = Price.create(priceParamsBuilder.build());
-            log.info("Created Stripe price {} for plan {}", price.getId(), plan.getPlanCode());
+            Price price = Price.create(priceParamsBuilder.build(), opts);
+            log.info("Created Stripe price {} for plan {} ({})", price.getId(), plan.getPlanCode(), mode);
 
             Map<String, String> result = new HashMap<>();
             result.put("stripeProductId", product.getId());
@@ -173,39 +151,27 @@ public class StripeSubscriptionService {
 
     // ==================== SUBSCRIPTION MANAGEMENT ====================
 
-    /**
-     * Create a Stripe subscription.
-     *
-     * @param tenantId Tenant ID
-     * @param customerId Stripe customer ID
-     * @param priceId Stripe price ID
-     * @param trialDays Number of trial days (0 for no trial)
-     * @param metadata Additional metadata
-     * @return Stripe Subscription object
-     */
-    public Subscription createSubscription(String tenantId, String customerId, String priceId, int trialDays, Map<String, String> metadata)
-        throws PaymentException {
+    public Subscription createSubscription(
+        String tenantId,
+        String mode,
+        String customerId,
+        String priceId,
+        int trialDays,
+        Map<String, String> metadata
+    ) throws PaymentException {
         try {
-            initStripe(tenantId);
-
             SubscriptionCreateParams.Builder subscriptionParams = SubscriptionCreateParams
                 .builder()
                 .setCustomer(customerId)
                 .addItem(SubscriptionCreateParams.Item.builder().setPrice(priceId).build());
-
-            // Add trial period if applicable
             if (trialDays > 0) {
                 subscriptionParams.setTrialPeriodDays((long) trialDays);
             }
+            Map<String, String> md = metadata == null ? new HashMap<>() : new HashMap<>(metadata);
+            md.put("tenantId", tenantId);
+            subscriptionParams.putAllMetadata(md);
 
-            // Add metadata
-            if (metadata == null) {
-                metadata = new HashMap<>();
-            }
-            metadata.put("tenantId", tenantId);
-            subscriptionParams.putAllMetadata(metadata);
-
-            Subscription subscription = Subscription.create(subscriptionParams.build());
+            Subscription subscription = Subscription.create(subscriptionParams.build(), options(tenantId, mode));
             log.info("Created Stripe subscription {} for customer {}", subscription.getId(), customerId);
             return subscription;
         } catch (StripeException e) {
@@ -215,20 +181,17 @@ public class StripeSubscriptionService {
     }
 
     /**
-     * Create a Stripe Checkout Session for subscription.
+     * Create a subscription-mode Checkout Session. The metadata is copied to both the session and the
+     * subscription, so every later webhook (subscription.updated, invoice.*) still names the tenant,
+     * member, plan and account.
      *
-     * @param tenantId Tenant ID
-     * @param customerId Stripe customer ID (optional)
-     * @param priceId Stripe price ID
-     * @param successUrl Success URL after checkout
-     * @param cancelUrl Cancel URL if checkout is cancelled
-     * @param trialDays Number of trial days
-     * @param metadata Additional metadata
-     * @return Checkout Session with URL
+     * @param customerId existing Stripe customer, or null to let Checkout create one for customerEmail
      */
     public Session createCheckoutSession(
         String tenantId,
+        String mode,
         String customerId,
+        String customerEmail,
         String priceId,
         String successUrl,
         String cancelUrl,
@@ -236,38 +199,38 @@ public class StripeSubscriptionService {
         Map<String, String> metadata
     ) throws PaymentException {
         try {
-            initStripe(tenantId);
+            Map<String, String> md = metadata == null ? new HashMap<>() : new HashMap<>(metadata);
+            md.put("tenantId", tenantId);
+            md.put("stripeAccountMode", MembershipStripeAccountResolver.normalize(mode));
+
+            SessionCreateParams.SubscriptionData.Builder subscriptionData = SessionCreateParams.SubscriptionData
+                .builder()
+                .putAllMetadata(md);
+            if (trialDays > 0) {
+                subscriptionData.setTrialPeriodDays((long) trialDays);
+            }
 
             SessionCreateParams.Builder sessionParams = SessionCreateParams
                 .builder()
                 .setMode(SessionCreateParams.Mode.SUBSCRIPTION)
                 .setSuccessUrl(successUrl)
                 .setCancelUrl(cancelUrl)
-                .addLineItem(SessionCreateParams.LineItem.builder().setPrice(priceId).setQuantity(1L).build());
+                .setBillingAddressCollection(SessionCreateParams.BillingAddressCollection.AUTO)
+                .addLineItem(SessionCreateParams.LineItem.builder().setPrice(priceId).setQuantity(1L).build())
+                .setSubscriptionData(subscriptionData.build())
+                .putAllMetadata(md);
+            if (md.get("userProfileId") != null) {
+                sessionParams.setClientReferenceId(md.get("userProfileId"));
+            }
 
-            // Set existing customer if provided
             if (customerId != null && !customerId.isEmpty()) {
                 sessionParams.setCustomer(customerId);
-            } else {
-                sessionParams.setCustomerCreation(SessionCreateParams.CustomerCreation.ALWAYS);
+            } else if (customerEmail != null && !customerEmail.isBlank()) {
+                sessionParams.setCustomerEmail(customerEmail);
             }
 
-            // Add trial period if applicable
-            if (trialDays > 0) {
-                sessionParams.setSubscriptionData(
-                    SessionCreateParams.SubscriptionData.builder().setTrialPeriodDays((long) trialDays).build()
-                );
-            }
-
-            // Add metadata
-            if (metadata == null) {
-                metadata = new HashMap<>();
-            }
-            metadata.put("tenantId", tenantId);
-            sessionParams.putAllMetadata(metadata);
-
-            Session session = Session.create(sessionParams.build());
-            log.info("Created Stripe Checkout Session {} for price {}", session.getId(), priceId);
+            Session session = Session.create(sessionParams.build(), options(tenantId, mode));
+            log.info("Created membership Checkout Session {} for tenant {} ({})", session.getId(), tenantId, md.get("stripeAccountMode"));
             return session;
         } catch (StripeException e) {
             log.error("Failed to create Stripe Checkout Session: {}", e.getMessage(), e);
@@ -275,13 +238,35 @@ public class StripeSubscriptionService {
         }
     }
 
-    /**
-     * Retrieve a Stripe subscription.
-     */
-    public Subscription retrieveSubscription(String tenantId, String subscriptionId) throws PaymentException {
+    /** Retrieve a Checkout Session with its subscription expanded. */
+    public Session retrieveCheckoutSession(String tenantId, String mode, String sessionId) throws PaymentException {
         try {
-            initStripe(tenantId);
-            return Subscription.retrieve(subscriptionId);
+            SessionRetrieveParams params = SessionRetrieveParams.builder().addExpand("subscription").build();
+            return Session.retrieve(sessionId, params, options(tenantId, mode));
+        } catch (StripeException e) {
+            log.error("Failed to retrieve Checkout Session {}: {}", sessionId, e.getMessage(), e);
+            throw new PaymentException("STRIPE_ERROR", "Failed to retrieve Checkout Session: " + e.getMessage(), e);
+        }
+    }
+
+    /** Stripe Customer Portal session where the member updates the card or cancels. Returns the portal URL. */
+    public String createBillingPortalSession(String tenantId, String mode, String customerId, String returnUrl) throws PaymentException {
+        try {
+            com.stripe.param.billingportal.SessionCreateParams params = com.stripe.param.billingportal.SessionCreateParams
+                .builder()
+                .setCustomer(customerId)
+                .setReturnUrl(returnUrl)
+                .build();
+            return com.stripe.model.billingportal.Session.create(params, options(tenantId, mode)).getUrl();
+        } catch (StripeException e) {
+            log.error("Failed to create billing portal session for customer {}: {}", customerId, e.getMessage(), e);
+            throw new PaymentException("STRIPE_ERROR", "Failed to open Stripe billing portal: " + e.getMessage(), e);
+        }
+    }
+
+    public Subscription retrieveSubscription(String tenantId, String mode, String subscriptionId) throws PaymentException {
+        try {
+            return Subscription.retrieve(subscriptionId, options(tenantId, mode));
         } catch (StripeException e) {
             log.error("Failed to retrieve Stripe subscription {}: {}", subscriptionId, e.getMessage(), e);
             throw new PaymentException("STRIPE_ERROR", "Failed to retrieve Stripe subscription: " + e.getMessage(), e);
@@ -289,41 +274,34 @@ public class StripeSubscriptionService {
     }
 
     /**
-     * Update a Stripe subscription's price (for upgrade/downgrade).
+     * Move a Stripe subscription to a new price (upgrade/downgrade).
      *
-     * @param tenantId Tenant ID
-     * @param subscriptionId Stripe subscription ID
-     * @param newPriceId New Stripe price ID
-     * @param prorationBehavior Proration behavior (create_prorations, none, always_invoice)
-     * @return Updated Subscription
+     * @param prorationBehavior create_prorations, none, or always_invoice
      */
-    public Subscription updateSubscriptionPrice(String tenantId, String subscriptionId, String newPriceId, String prorationBehavior)
-        throws PaymentException {
+    public Subscription updateSubscriptionPrice(
+        String tenantId,
+        String mode,
+        String subscriptionId,
+        String newPriceId,
+        String prorationBehavior
+    ) throws PaymentException {
         try {
-            initStripe(tenantId);
-
-            Subscription subscription = Subscription.retrieve(subscriptionId);
+            RequestOptions opts = options(tenantId, mode);
+            Subscription subscription = Subscription.retrieve(subscriptionId, opts);
             String currentItemId = subscription.getItems().getData().get(0).getId();
 
             SubscriptionUpdateParams.Builder updateParams = SubscriptionUpdateParams
                 .builder()
                 .addItem(SubscriptionUpdateParams.Item.builder().setId(currentItemId).setPrice(newPriceId).build());
-
-            // Set proration behavior
             if (prorationBehavior != null) {
                 switch (prorationBehavior.toLowerCase()) {
-                    case "none":
-                        updateParams.setProrationBehavior(SubscriptionUpdateParams.ProrationBehavior.NONE);
-                        break;
-                    case "always_invoice":
-                        updateParams.setProrationBehavior(SubscriptionUpdateParams.ProrationBehavior.ALWAYS_INVOICE);
-                        break;
-                    default:
-                        updateParams.setProrationBehavior(SubscriptionUpdateParams.ProrationBehavior.CREATE_PRORATIONS);
+                    case "none" -> updateParams.setProrationBehavior(SubscriptionUpdateParams.ProrationBehavior.NONE);
+                    case "always_invoice" -> updateParams.setProrationBehavior(SubscriptionUpdateParams.ProrationBehavior.ALWAYS_INVOICE);
+                    default -> updateParams.setProrationBehavior(SubscriptionUpdateParams.ProrationBehavior.CREATE_PRORATIONS);
                 }
             }
 
-            Subscription updated = subscription.update(updateParams.build());
+            Subscription updated = subscription.update(updateParams.build(), opts);
             log.info("Updated Stripe subscription {} to price {}", subscriptionId, newPriceId);
             return updated;
         } catch (StripeException e) {
@@ -332,51 +310,32 @@ public class StripeSubscriptionService {
         }
     }
 
-    /**
-     * Cancel a Stripe subscription.
-     *
-     * @param tenantId Tenant ID
-     * @param subscriptionId Stripe subscription ID
-     * @param cancelAtPeriodEnd If true, subscription will remain active until period end
-     * @return Cancelled Subscription
-     */
-    public Subscription cancelSubscription(String tenantId, String subscriptionId, boolean cancelAtPeriodEnd) throws PaymentException {
+    /** Cancel now, or at the end of the paid period when cancelAtPeriodEnd is true. */
+    public Subscription cancelSubscription(String tenantId, String mode, String subscriptionId, boolean cancelAtPeriodEnd)
+        throws PaymentException {
         try {
-            initStripe(tenantId);
-
-            Subscription subscription = Subscription.retrieve(subscriptionId);
-
+            RequestOptions opts = options(tenantId, mode);
+            Subscription subscription = Subscription.retrieve(subscriptionId, opts);
             if (cancelAtPeriodEnd) {
-                // Cancel at period end
-                SubscriptionUpdateParams updateParams = SubscriptionUpdateParams.builder().setCancelAtPeriodEnd(true).build();
-
-                Subscription updated = subscription.update(updateParams);
+                Subscription updated = subscription.update(SubscriptionUpdateParams.builder().setCancelAtPeriodEnd(true).build(), opts);
                 log.info("Set Stripe subscription {} to cancel at period end", subscriptionId);
                 return updated;
-            } else {
-                // Cancel immediately
-                Subscription cancelled = subscription.cancel();
-                log.info("Cancelled Stripe subscription {} immediately", subscriptionId);
-                return cancelled;
             }
+            Subscription cancelled = subscription.cancel(SubscriptionCancelParams.builder().build(), opts);
+            log.info("Cancelled Stripe subscription {} immediately", subscriptionId);
+            return cancelled;
         } catch (StripeException e) {
             log.error("Failed to cancel Stripe subscription {}: {}", subscriptionId, e.getMessage(), e);
             throw new PaymentException("STRIPE_ERROR", "Failed to cancel Stripe subscription: " + e.getMessage(), e);
         }
     }
 
-    /**
-     * Resume a cancelled subscription (only if cancel_at_period_end was true).
-     */
-    public Subscription resumeSubscription(String tenantId, String subscriptionId) throws PaymentException {
+    /** Undo a cancel-at-period-end. */
+    public Subscription resumeSubscription(String tenantId, String mode, String subscriptionId) throws PaymentException {
         try {
-            initStripe(tenantId);
-
-            Subscription subscription = Subscription.retrieve(subscriptionId);
-
-            SubscriptionUpdateParams updateParams = SubscriptionUpdateParams.builder().setCancelAtPeriodEnd(false).build();
-
-            Subscription updated = subscription.update(updateParams);
+            RequestOptions opts = options(tenantId, mode);
+            Subscription subscription = Subscription.retrieve(subscriptionId, opts);
+            Subscription updated = subscription.update(SubscriptionUpdateParams.builder().setCancelAtPeriodEnd(false).build(), opts);
             log.info("Resumed Stripe subscription {}", subscriptionId);
             return updated;
         } catch (StripeException e) {
@@ -385,40 +344,35 @@ public class StripeSubscriptionService {
         }
     }
 
-    // ==================== HELPER METHODS ====================
+    // ==================== ACCOUNT CHECK ====================
 
-    /**
-     * Convert BigDecimal amount to Stripe amount (cents).
-     */
-    private Long convertToStripeAmount(BigDecimal amount, String currency) {
-        // Stripe amounts are in smallest currency unit (cents for USD)
-        return amount.multiply(BigDecimal.valueOf(100)).longValue();
+    /** Read the account a secret key belongs to (connection check for a tenant's own keys). */
+    public Account retrieveAccount(String secretKey) throws PaymentException {
+        try {
+            return Account.retrieve(RequestOptions.builder().setApiKey(secretKey).build());
+        } catch (StripeException e) {
+            throw new PaymentException("STRIPE_ERROR", "Stripe rejected the key: " + e.getMessage(), e);
+        }
     }
 
-    /**
-     * Map billing interval to Stripe recurring interval.
-     */
-    private PriceCreateParams.Recurring.Interval mapBillingIntervalToStripe(String billingInterval) {
-        return switch (billingInterval.toUpperCase()) {
-            case "MONTHLY" -> PriceCreateParams.Recurring.Interval.MONTH;
-            case "QUARTERLY" -> PriceCreateParams.Recurring.Interval.MONTH; // Note: Stripe doesn't have quarterly, use month with interval_count
-            case "YEARLY" -> PriceCreateParams.Recurring.Interval.YEAR;
-            default -> PriceCreateParams.Recurring.Interval.MONTH;
-        };
-    }
-
-    /**
-     * Get Stripe publishable key for tenant.
-     */
-    public String getPublishableKey(String tenantId) throws PaymentException {
-        Map<String, Object> config = configService
-            .getProviderConfig(tenantId, PaymentProvider.STRIPE)
-            .orElseThrow(() -> new PaymentException("STRIPE_CONFIG_ERROR", "Stripe configuration not found for tenant: " + tenantId));
-
-        String publishableKey = (String) config.get("publishableKey");
+    public String getPublishableKey(String tenantId, String mode) throws PaymentException {
+        String publishableKey = accountResolver.publishableKey(tenantId, mode);
         if (publishableKey == null || publishableKey.isEmpty()) {
             throw new PaymentException("STRIPE_CONFIG_ERROR", "Stripe publishable key not configured for tenant: " + tenantId);
         }
         return publishableKey;
+    }
+
+    // ==================== HELPER METHODS ====================
+
+    private Long convertToStripeAmount(BigDecimal amount, String currency) {
+        return amount.multiply(BigDecimal.valueOf(100)).longValue();
+    }
+
+    private PriceCreateParams.Recurring.Interval mapBillingIntervalToStripe(String billingInterval) {
+        return switch (billingInterval.toUpperCase()) {
+            case "YEARLY" -> PriceCreateParams.Recurring.Interval.YEAR;
+            default -> PriceCreateParams.Recurring.Interval.MONTH;
+        };
     }
 }

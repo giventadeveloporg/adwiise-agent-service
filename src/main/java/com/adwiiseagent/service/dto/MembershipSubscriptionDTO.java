@@ -52,6 +52,8 @@ public class MembershipSubscriptionDTO implements Serializable {
     @Size(max = 255)
     private String stripeCustomerId;
 
+    private String stripeAccountMode;
+
     private Long paymentProviderConfigId;
 
     private ZonedDateTime createdAt;
@@ -255,6 +257,14 @@ public class MembershipSubscriptionDTO implements Serializable {
 
     public void setUserProfile(UserProfileDTO userProfile) {
         this.userProfile = userProfile;
+    }
+
+    public String getStripeAccountMode() {
+        return stripeAccountMode;
+    }
+
+    public void setStripeAccountMode(String stripeAccountMode) {
+        this.stripeAccountMode = stripeAccountMode;
     }
 
     @Override

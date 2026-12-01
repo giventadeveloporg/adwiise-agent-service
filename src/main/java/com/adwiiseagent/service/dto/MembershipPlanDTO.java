@@ -63,6 +63,8 @@ public class MembershipPlanDTO implements Serializable {
     @Size(max = 255)
     private String stripeProductId;
 
+    private String stripeAccountMode;
+
     private ZonedDateTime createdAt;
 
     private ZonedDateTime updatedAt;
@@ -209,6 +211,14 @@ public class MembershipPlanDTO implements Serializable {
 
     public void setUpdatedAt(ZonedDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getStripeAccountMode() {
+        return stripeAccountMode;
+    }
+
+    public void setStripeAccountMode(String stripeAccountMode) {
+        this.stripeAccountMode = stripeAccountMode;
     }
 
     @Override

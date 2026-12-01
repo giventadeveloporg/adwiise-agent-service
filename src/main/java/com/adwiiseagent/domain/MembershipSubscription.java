@@ -105,6 +105,10 @@ public class MembershipSubscription implements Serializable {
     @Column(name = "reconciliation_error", columnDefinition = "text")
     private String reconciliationError;
 
+    @Size(max = 20)
+    @Column(name = "stripe_account_mode", length = 20, nullable = false)
+    private String stripeAccountMode = "PLATFORM";
+
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
     public Long getId() {
@@ -378,6 +382,19 @@ public class MembershipSubscription implements Serializable {
 
     public void setReconciliationError(String reconciliationError) {
         this.reconciliationError = reconciliationError;
+    }
+
+    public String getStripeAccountMode() {
+        return this.stripeAccountMode;
+    }
+
+    public MembershipSubscription stripeAccountMode(String stripeAccountMode) {
+        this.setStripeAccountMode(stripeAccountMode);
+        return this;
+    }
+
+    public void setStripeAccountMode(String stripeAccountMode) {
+        this.stripeAccountMode = stripeAccountMode;
     }
 
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here

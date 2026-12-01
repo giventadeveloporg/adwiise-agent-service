@@ -4,6 +4,7 @@ import com.adwiiseagent.domain.MembershipPlan;
 import com.adwiiseagent.repository.MembershipPlanRepository;
 import com.adwiiseagent.service.dto.MembershipPlanDTO;
 import com.adwiiseagent.service.mapper.MembershipPlanMapper;
+import com.adwiiseagent.service.payment.MembershipStripeAccountResolver;
 import com.adwiiseagent.service.payment.PaymentException;
 import com.adwiiseagent.service.payment.StripeSubscriptionService;
 import java.time.ZonedDateTime;
@@ -30,15 +31,40 @@ public class MembershipPlanService {
     private final MembershipPlanRepository membershipPlanRepository;
     private final MembershipPlanMapper membershipPlanMapper;
     private final StripeSubscriptionService stripeSubscriptionService;
+    private final MembershipStripeAccountResolver stripeAccountResolver;
 
     public MembershipPlanService(
         MembershipPlanRepository membershipPlanRepository,
         MembershipPlanMapper membershipPlanMapper,
-        StripeSubscriptionService stripeSubscriptionService
+        StripeSubscriptionService stripeSubscriptionService,
+        MembershipStripeAccountResolver stripeAccountResolver
     ) {
         this.membershipPlanRepository = membershipPlanRepository;
         this.membershipPlanMapper = membershipPlanMapper;
         this.stripeSubscriptionService = stripeSubscriptionService;
+        this.stripeAccountResolver = stripeAccountResolver;
+    }
+
+    /**
+     * Make sure the plan has a Stripe price in the given account (PLATFORM or TENANT). A price lives in one
+     * account, so when the tenant switches accounts a new product and price are created there and the plan
+     * points at them from then on.
+     */
+    public MembershipPlan ensureStripePrice(MembershipPlan plan, String mode) throws PaymentException {
+        String account = MembershipStripeAccountResolver.normalize(mode);
+        boolean hasPrice = plan.getStripePriceId() != null && !plan.getStripePriceId().isBlank();
+        String priceAccount = plan.getStripeAccountMode() == null
+            ? MembershipStripeAccountResolver.MODE_PLATFORM
+            : MembershipStripeAccountResolver.normalize(plan.getStripeAccountMode());
+        if (hasPrice && account.equals(priceAccount)) {
+            return plan;
+        }
+        Map<String, String> stripeIds = stripeSubscriptionService.createProductAndPrice(plan.getTenantId(), account, plan);
+        plan.setStripeProductId(stripeIds.get("stripeProductId"));
+        plan.setStripePriceId(stripeIds.get("stripePriceId"));
+        plan.setStripeAccountMode(account);
+        plan.setUpdatedAt(ZonedDateTime.now());
+        return membershipPlanRepository.save(plan);
     }
 
     /**
@@ -83,12 +109,15 @@ public class MembershipPlanService {
         // Create Stripe Product and Price if not already set
         if (needsStripeSync) {
             try {
+                String accountMode = stripeAccountResolver.currentMode(membershipPlan.getTenantId());
                 Map<String, String> stripeIds = stripeSubscriptionService.createProductAndPrice(
                     membershipPlan.getTenantId(),
+                    accountMode,
                     membershipPlan
                 );
                 membershipPlan.setStripeProductId(stripeIds.get("stripeProductId"));
                 membershipPlan.setStripePriceId(stripeIds.get("stripePriceId"));
+                membershipPlan.setStripeAccountMode(accountMode);
                 log.info(
                     "Created Stripe product {} and price {} for plan {}",
                     membershipPlan.getStripeProductId(),

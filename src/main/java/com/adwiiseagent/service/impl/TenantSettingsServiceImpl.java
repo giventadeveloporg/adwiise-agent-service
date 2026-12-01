@@ -72,6 +72,7 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
         TenantSettingsAdsenseFieldsValidator.applyCreateDefaultsAndValidate(tenantSettingsDTO);
         TenantSettings tenantSettings = tenantSettingsMapper.toEntity(tenantSettingsDTO);
         applyWhatsAppCredentials(tenantSettings, tenantSettingsDTO);
+        applyMembershipStripeAccountMode(tenantSettings, tenantSettingsDTO.getMembershipStripeAccountMode());
         requireOrganization(tenantSettings.getTenantOrganization());
         tenantSettings = tenantSettingsRepository.save(tenantSettings);
         tenantSettingsCacheInvalidation.evictForTenantSettingsId(tenantSettings.getId());
@@ -92,6 +93,7 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
         validateTenantIdRename(previousTenantId, tenantSettingsDTO.getTenantId());
         tenantSettingsMapper.partialUpdate(tenantSettings, tenantSettingsDTO);
         applyWhatsAppCredentials(tenantSettings, tenantSettingsDTO);
+        applyMembershipStripeAccountMode(tenantSettings, tenantSettingsDTO.getMembershipStripeAccountMode());
         requireOrganization(tenantSettings.getTenantOrganization());
         propagateTenantIdRename(previousTenantId, tenantSettings.getTenantId());
         normalizeRequiredFieldsBeforePersist(tenantSettings);
@@ -110,6 +112,23 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
         tenantWhatsAppCredentials.applyNewAuthToken(settings, dto.getTwilioAuthToken());
     }
 
+    /** Membership payments run in the platform Stripe account (PLATFORM) or the tenant's own (TENANT). */
+    private void applyMembershipStripeAccountMode(TenantSettings settings, String requested) {
+        String mode = requested == null ? null : requested.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("PLATFORM".equals(mode) || "TENANT".equals(mode)) {
+            settings.setMembershipStripeAccountMode(mode);
+        } else if (requested != null && !requested.isBlank()) {
+            throw new BadRequestAlertException(
+                "membershipStripeAccountMode must be PLATFORM or TENANT",
+                "tenantSettings",
+                "membershipstripeaccountmode"
+            );
+        }
+        if (settings.getMembershipStripeAccountMode() == null) {
+            settings.setMembershipStripeAccountMode("PLATFORM");
+        }
+    }
+
     @Override
     public Optional<TenantSettingsDTO> partialUpdate(TenantSettingsDTO tenantSettingsDTO) {
         LOG.debug("Request to partially update TenantSettings : {}", tenantSettingsDTO);
@@ -123,6 +142,7 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
                 validateTenantIdRename(previousTenantId, tenantSettingsDTO.getTenantId());
                 tenantSettingsMapper.partialUpdate(existingTenantSettings, tenantSettingsDTO);
                 applyWhatsAppCredentials(existingTenantSettings, tenantSettingsDTO);
+                applyMembershipStripeAccountMode(existingTenantSettings, tenantSettingsDTO.getMembershipStripeAccountMode());
                 requireOrganization(existingTenantSettings.getTenantOrganization());
                 propagateTenantIdRename(previousTenantId, existingTenantSettings.getTenantId());
                 normalizeRequiredFieldsBeforePersist(existingTenantSettings);

@@ -96,6 +96,10 @@ public class MembershipPlan implements Serializable {
     @Column(name = "updated_at", nullable = false)
     private ZonedDateTime updatedAt;
 
+    @Size(max = 20)
+    @Column(name = "stripe_account_mode", length = 20)
+    private String stripeAccountMode;
+
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
     public Long getId() {
@@ -330,6 +334,19 @@ public class MembershipPlan implements Serializable {
 
     public void setUpdatedAt(ZonedDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getStripeAccountMode() {
+        return this.stripeAccountMode;
+    }
+
+    public MembershipPlan stripeAccountMode(String stripeAccountMode) {
+        this.setStripeAccountMode(stripeAccountMode);
+        return this;
+    }
+
+    public void setStripeAccountMode(String stripeAccountMode) {
+        this.stripeAccountMode = stripeAccountMode;
     }
 
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here

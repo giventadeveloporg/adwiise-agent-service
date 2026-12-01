@@ -52,14 +52,17 @@ public class MembershipSubscriptionService {
     private final UserProfileRepository userProfileRepository;
     private final MembershipSubscriptionMapper membershipSubscriptionMapper;
     private final StripeSubscriptionService stripeSubscriptionService;
+    private final MembershipPlanService membershipPlanService;
 
     public MembershipSubscriptionService(
         MembershipSubscriptionRepository membershipSubscriptionRepository,
         MembershipPlanRepository membershipPlanRepository,
         UserProfileRepository userProfileRepository,
         MembershipSubscriptionMapper membershipSubscriptionMapper,
-        StripeSubscriptionService stripeSubscriptionService
+        StripeSubscriptionService stripeSubscriptionService,
+        MembershipPlanService membershipPlanService
     ) {
+        this.membershipPlanService = membershipPlanService;
         this.membershipSubscriptionRepository = membershipSubscriptionRepository;
         this.membershipPlanRepository = membershipPlanRepository;
         this.userProfileRepository = userProfileRepository;
@@ -221,6 +224,31 @@ public class MembershipSubscriptionService {
         Long membershipPlanId,
         Subscription stripeSubscription
     ) {
+        return findOrCreateSubscription(
+            stripeSubscriptionId,
+            stripeCustomerId,
+            tenantId,
+            userProfileId,
+            membershipPlanId,
+            stripeSubscription,
+            null
+        );
+    }
+
+    /**
+     * Same as above, recording which Stripe account (PLATFORM or TENANT) the subscription lives in.
+     * A null account mode means PLATFORM (sessions created before tenant accounts existed).
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public MembershipSubscription findOrCreateSubscription(
+        String stripeSubscriptionId,
+        String stripeCustomerId,
+        String tenantId,
+        Long userProfileId,
+        Long membershipPlanId,
+        Subscription stripeSubscription,
+        String stripeAccountMode
+    ) {
         // CRITICAL: First check if subscription exists for this stripe_subscription_id (GLOBAL check)
         if (stripeSubscriptionId != null && !stripeSubscriptionId.isEmpty()) {
             MembershipSubscription existingSubscription = membershipSubscriptionRepository
@@ -268,7 +296,8 @@ public class MembershipSubscriptionService {
                 tenantId,
                 userProfileId,
                 membershipPlanId,
-                stripeSubscription
+                stripeSubscription,
+                stripeAccountMode
             );
         } catch (DataIntegrityViolationException e) {
             // CRITICAL: Handle unique constraint violation (race condition)
@@ -299,7 +328,8 @@ public class MembershipSubscriptionService {
         String tenantId,
         Long userProfileId,
         Long membershipPlanId,
-        Subscription stripeSubscription
+        Subscription stripeSubscription,
+        String stripeAccountMode
     ) {
         // Check if subscription already exists by stripeSubscriptionId and tenantId
         if (stripeSubscriptionId != null && !stripeSubscriptionId.isEmpty() && tenantId != null) {
@@ -322,6 +352,7 @@ public class MembershipSubscriptionService {
         subscription.setTenantId(tenantId);
         subscription.setStripeSubscriptionId(stripeSubscriptionId);
         subscription.setStripeCustomerId(stripeCustomerId);
+        subscription.setStripeAccountMode(com.adwiiseagent.service.payment.MembershipStripeAccountResolver.normalize(stripeAccountMode));
 
         // Set user profile
         UserProfile userProfile = userProfileRepository
@@ -486,6 +517,7 @@ public class MembershipSubscriptionService {
                     try {
                         stripeSubscriptionService.cancelSubscription(
                             subscription.getTenantId(),
+                            subscription.getStripeAccountMode(),
                             subscription.getStripeSubscriptionId(),
                             true // cancelAtPeriodEnd
                         );
@@ -538,7 +570,11 @@ public class MembershipSubscriptionService {
                 // Resume in Stripe if applicable
                 if (subscription.getStripeSubscriptionId() != null && !subscription.getStripeSubscriptionId().isEmpty()) {
                     try {
-                        stripeSubscriptionService.resumeSubscription(subscription.getTenantId(), subscription.getStripeSubscriptionId());
+                        stripeSubscriptionService.resumeSubscription(
+                            subscription.getTenantId(),
+                            subscription.getStripeAccountMode(),
+                            subscription.getStripeSubscriptionId()
+                        );
                     } catch (PaymentException e) {
                         log.error("Failed to resume Stripe subscription: {}", e.getMessage());
                         throw new RuntimeException("Failed to resume subscription in Stripe", e);
@@ -574,16 +610,13 @@ public class MembershipSubscriptionService {
             .findById(newPlanId)
             .orElseThrow(() -> new IllegalArgumentException("Plan not found: " + newPlanId));
 
-        // Update in Stripe if applicable
-        if (
-            subscription.getStripeSubscriptionId() != null &&
-            !subscription.getStripeSubscriptionId().isEmpty() &&
-            newPlan.getStripePriceId() != null &&
-            !newPlan.getStripePriceId().isEmpty()
-        ) {
+        // Update in Stripe if applicable. The new price must live in the same account as the subscription.
+        if (subscription.getStripeSubscriptionId() != null && !subscription.getStripeSubscriptionId().isEmpty()) {
             try {
+                newPlan = membershipPlanService.ensureStripePrice(newPlan, subscription.getStripeAccountMode());
                 stripeSubscriptionService.updateSubscriptionPrice(
                     subscription.getTenantId(),
+                    subscription.getStripeAccountMode(),
                     subscription.getStripeSubscriptionId(),
                     newPlan.getStripePriceId(),
                     "create_prorations"
