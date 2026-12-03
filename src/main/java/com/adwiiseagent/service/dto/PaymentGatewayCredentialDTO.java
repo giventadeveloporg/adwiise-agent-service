@@ -26,6 +26,10 @@ public class PaymentGatewayCredentialDTO implements Serializable {
     @Size(max = 500)
     private String publishableKey;
 
+    /** Stripe Payment Method Domain ID (pmd_*) — required for ticket triple validation. */
+    @Size(max = 255)
+    private String paymentMethodDomainId;
+
     private String configurationJson;
 
     private Boolean isActive;
@@ -91,6 +95,14 @@ public class PaymentGatewayCredentialDTO implements Serializable {
 
     public void setPublishableKey(String publishableKey) {
         this.publishableKey = publishableKey;
+    }
+
+    public String getPaymentMethodDomainId() {
+        return paymentMethodDomainId;
+    }
+
+    public void setPaymentMethodDomainId(String paymentMethodDomainId) {
+        this.paymentMethodDomainId = paymentMethodDomainId;
     }
 
     public String getConfigurationJson() {

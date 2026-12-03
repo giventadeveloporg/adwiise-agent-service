@@ -189,6 +189,35 @@ public class ManualPaymentRequestResource {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * Queue the ticket email with a QR code. Generates the QR image when the ticket does not have one yet.
+     */
+    @PostMapping("/{id}/send-ticket-email")
+    public ResponseEntity<Map<String, Object>> sendTicketEmail(
+        @PathVariable Long id,
+        @RequestParam(value = "emailHostUrlPrefix", required = false) String emailHostUrlPrefix
+    ) {
+        log.debug("REST request to send ticket email for ManualPaymentRequest : {}", id);
+        String tenantId = requireTenantId();
+        ManualPaymentRequestDTO dto = manualPaymentRequestService
+            .findOne(id)
+            .orElseThrow(() -> new BadRequestAlertException("Manual payment request not found", ENTITY_NAME, "idnotfound"));
+        if (dto.getTenantId() != null && !dto.getTenantId().equals(tenantId)) {
+            throw new BadRequestAlertException(
+                "Manual payment request does not belong to the specified tenant",
+                ENTITY_NAME,
+                "tenantMismatch"
+            );
+        }
+
+        manualPaymentRequestService.triggerTicketEmail(id, emailHostUrlPrefix);
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("message", "Ticket email queued");
+        return ResponseEntity.ok(response);
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteManualPayment(@PathVariable Long id) {
         log.debug("REST request to delete ManualPaymentRequest : {}", id);

@@ -24,6 +24,7 @@ import com.adwiiseagent.service.dto.ManualPaymentConfirmationEmailJobRequest;
 import com.adwiiseagent.service.dto.ManualPaymentRequestDTO;
 import com.adwiiseagent.service.dto.ManualPaymentTicketEmailJobRequest;
 import com.adwiiseagent.service.dto.ManualPaymentTicketEmailJobRequest.TicketItemDTO;
+import com.adwiiseagent.service.dto.ManualPaymentTicketEmailJobResponse;
 import com.adwiiseagent.service.mapper.EventDetailsMapper;
 import com.adwiiseagent.service.mapper.EventTicketTransactionItemMapper;
 import com.adwiiseagent.service.mapper.EventTicketTransactionMapper;
@@ -353,17 +354,17 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
             throw new IllegalArgumentException("Manual payment request does not belong to the specified tenant");
         }
 
-        entity.setStatus(newStatus);
-        entity.setUpdatedAt(ZonedDateTime.now());
-
-        // Validate status transition
-        if (entity.getStatus() != ManualPaymentStatus.REQUESTED && newStatus == ManualPaymentStatus.RECEIVED) {
+        ManualPaymentStatus previousStatus = entity.getStatus();
+        if (newStatus == ManualPaymentStatus.RECEIVED && previousStatus != ManualPaymentStatus.REQUESTED) {
             throw new BadRequestAlertException(
-                "Cannot change status to RECEIVED from " + entity.getStatus(),
+                "Cannot change status to RECEIVED from " + previousStatus,
                 "manualPaymentRequest",
                 "invalidStatusTransition"
             );
         }
+
+        entity.setStatus(newStatus);
+        entity.setUpdatedAt(ZonedDateTime.now());
 
         if (newStatus == ManualPaymentStatus.RECEIVED) {
             entity.setReceivedAt(ZonedDateTime.now());
@@ -633,8 +634,9 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
                 return;
             }
 
-            // Update ticket transaction status to CONFIRMED
-            if (!"CONFIRMED".equalsIgnoreCase(txn.getStatus())) {
+            // Keep an already issued ticket as COMPLETED. Only pending tickets become CONFIRMED.
+            String currentStatus = txn.getStatus() == null ? "" : txn.getStatus();
+            if (!"CONFIRMED".equalsIgnoreCase(currentStatus) && !"COMPLETED".equalsIgnoreCase(currentStatus)) {
                 txn.setStatus("CONFIRMED");
                 txn.setUpdatedAt(ZonedDateTime.now());
             }
@@ -662,24 +664,7 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
                 );
             }
 
-            // Generate QR code if missing
-            if (txn.getQrCodeImageUrl() == null || txn.getQrCodeImageUrl().isEmpty()) {
-                if (emailHostUrlPrefix == null || emailHostUrlPrefix.isEmpty()) {
-                    log.warn("emailHostUrlPrefix not configured; skipping QR generation for transaction {}", txn.getId());
-                } else {
-                    String qrScanUrlContent =
-                        emailHostUrlPrefix + "/qrcode-scan/tickets/events/" + txn.getEventId() + "/transactions/" + txn.getId();
-                    String qrUrl = qrCodeService.generateAndUploadQRCode(
-                        qrScanUrlContent,
-                        txn.getEventId(),
-                        String.valueOf(txn.getId()),
-                        txn.getTenantId()
-                    );
-                    txn.setQrCodeImageUrl(qrUrl);
-                    txn.setUpdatedAt(ZonedDateTime.now());
-                    log.info("Generated QR code for ticket transaction {}: {}", txn.getId(), qrUrl);
-                }
-            }
+            ensureQrCode(txn, null);
 
             eventTicketTransactionRepository.save(txn);
 
@@ -845,10 +830,75 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
         }
     }
 
+    @Override
+    public void triggerTicketEmail(Long paymentRequestId, String emailHostUrlPrefixOverride) {
+        ManualPaymentRequest paymentRequest = manualPaymentRequestRepository
+            .findById(paymentRequestId)
+            .orElseThrow(() -> new EntityNotFoundException("Manual payment request not found: " + paymentRequestId));
+
+        if (paymentRequest.getTicketTransactionId() == null) {
+            throw new BadRequestAlertException("Manual payment request has no ticket to send", "manualPaymentRequest", "ticketMissing");
+        }
+
+        EventTicketTransaction txn = eventTicketTransactionRepository
+            .findById(paymentRequest.getTicketTransactionId())
+            .orElseThrow(() -> new EntityNotFoundException("Ticket transaction not found: " + paymentRequest.getTicketTransactionId()));
+
+        ensureQrCode(txn, emailHostUrlPrefixOverride);
+        if (txn.getQrCodeImageUrl() == null || txn.getQrCodeImageUrl().isBlank()) {
+            throw new BadRequestAlertException(
+                "QR code could not be generated for this ticket",
+                "manualPaymentRequest",
+                "qrGenerationFailed"
+            );
+        }
+        eventTicketTransactionRepository.save(txn);
+
+        ManualPaymentTicketEmailJobResponse response = triggerTicketEmailJob(paymentRequest, txn);
+        if (response == null || !Boolean.TRUE.equals(response.getSuccess())) {
+            String message = response == null || response.getMessage() == null ? "Ticket email was not queued" : response.getMessage();
+            throw new BadRequestAlertException(message, "manualPaymentRequest", "ticketEmailFailed");
+        }
+    }
+
+    /**
+     * Upload a QR image when the ticket does not have one. Leaves the ticket unchanged when generation fails.
+     */
+    private void ensureQrCode(EventTicketTransaction txn, String hostPrefix) {
+        if (txn.getQrCodeImageUrl() != null && !txn.getQrCodeImageUrl().isBlank()) {
+            return;
+        }
+        String prefix = hostPrefix != null && !hostPrefix.isBlank() ? hostPrefix.trim() : emailHostUrlPrefix;
+        if (prefix == null || prefix.isBlank()) {
+            log.warn("emailHostUrlPrefix not configured; skipping QR generation for transaction {}", txn.getId());
+            return;
+        }
+        while (prefix.endsWith("/")) {
+            prefix = prefix.substring(0, prefix.length() - 1);
+        }
+        try {
+            String qrScanUrlContent = prefix + "/qrcode-scan/tickets/events/" + txn.getEventId() + "/transactions/" + txn.getId();
+            String qrUrl = qrCodeService.generateAndUploadQRCode(
+                qrScanUrlContent,
+                txn.getEventId(),
+                String.valueOf(txn.getId()),
+                txn.getTenantId()
+            );
+            txn.setQrCodeImageUrl(qrUrl);
+            txn.setUpdatedAt(ZonedDateTime.now());
+            log.info("Generated QR code for ticket transaction {}: {}", txn.getId(), qrUrl);
+        } catch (Exception e) {
+            log.error("Failed to generate QR code for ticket transaction {}: {}", txn.getId(), e.getMessage(), e);
+        }
+    }
+
     /**
      * Trigger ticket email batch job when payment is confirmed.
      */
-    private void triggerTicketEmailJob(ManualPaymentRequest paymentRequest, EventTicketTransaction ticketTransaction) {
+    private ManualPaymentTicketEmailJobResponse triggerTicketEmailJob(
+        ManualPaymentRequest paymentRequest,
+        EventTicketTransaction ticketTransaction
+    ) {
         try {
             // Fetch event details
             EventDetails event = null;
@@ -906,16 +956,16 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
                 request.setEventLocation(event.getLocation());
             }
 
-            // Trigger batch job
-            manualPaymentBatchJobService.triggerTicketEmailJob(request);
+            ManualPaymentTicketEmailJobResponse response = manualPaymentBatchJobService.triggerTicketEmailJob(request);
             log.info(
                 "Ticket email batch job triggered for manual payment request {} and ticket transaction {}",
                 paymentRequest.getId(),
                 ticketTransaction.getId()
             );
+            return response;
         } catch (Exception e) {
             log.error("Failed to trigger ticket email for manual payment request {}: {}", paymentRequest.getId(), e.getMessage(), e);
-            // Don't throw - this is best-effort
+            return null;
         }
     }
 

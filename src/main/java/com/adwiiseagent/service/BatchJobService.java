@@ -10,6 +10,8 @@ import com.adwiiseagent.service.dto.BatchJobServiceRequest;
 import com.adwiiseagent.service.dto.BatchJobServiceResponse;
 import com.adwiiseagent.service.dto.BatchJobSummaryResponseDTO;
 import com.adwiiseagent.service.dto.ConfiguredBatchJobResponseDTO;
+import com.adwiiseagent.service.dto.EventTicketQrBulkEmailRequest;
+import com.adwiiseagent.service.dto.EventTicketQrBulkEmailResponse;
 import com.adwiiseagent.service.dto.ManualPaymentSummaryJobRequest;
 import com.adwiiseagent.service.dto.ManualPaymentSummaryJobResponse;
 import com.adwiiseagent.service.dto.RetailSampleRunRequest;
@@ -48,6 +50,7 @@ public class BatchJobService {
     private static final String MANUAL_PAYMENT_SUMMARY_ENDPOINT = "/api/batch-jobs/manual-payment-summary";
     private static final String RETAIL_SAMPLE_RUN_ENDPOINT = "/api/batch-jobs/retail-sample-run";
     private static final String STRIPE_TICKET_BATCH_REFUND_ENDPOINT = "/api/batch-jobs/stripe-ticket-batch-refund";
+    private static final String EVENT_TICKET_QR_BULK_EMAIL_ENDPOINT = "/api/batch-jobs/event-ticket-qr-bulk-email";
     private static final String MONITORING_EXECUTIONS_ENDPOINT = "/api/batch-jobs/executions";
     private static final String MONITORING_EXECUTION_BY_ID_ENDPOINT = "/api/batch-jobs/executions/{id}";
     private static final String MONITORING_FAILED_EXECUTIONS_ENDPOINT = "/api/batch-jobs/executions/failed";
@@ -352,6 +355,79 @@ public class BatchJobService {
      * @return the batch job response
      * @throws BatchJobException if job submission fails
      */
+    /**
+     * Submit event ticket QR bulk email job to the batch job microservice.
+     */
+    public EventTicketQrBulkEmailResponse triggerEventTicketQrBulkEmail(EventTicketQrBulkEmailRequest request) {
+        if (!batchJobProperties.getEnabled()) {
+            log.warn("Batch job service is disabled. Skipping event ticket QR bulk email trigger.");
+            throw new BatchJobException("Batch job service is disabled", "batchjobdisabled");
+        }
+
+        if (request == null) {
+            throw new IllegalArgumentException("Request cannot be null");
+        }
+        if (request.getEventId() == null) {
+            throw new IllegalArgumentException("eventId is required");
+        }
+        if (request.getTenantId() == null || request.getTenantId().isEmpty()) {
+            throw new IllegalArgumentException("tenantId is required");
+        }
+        if (request.getEmailHostUrlPrefix() == null || request.getEmailHostUrlPrefix().isEmpty()) {
+            throw new IllegalArgumentException("emailHostUrlPrefix is required");
+        }
+        if (request.getJobId() == null || request.getJobId().isEmpty()) {
+            throw new IllegalArgumentException("jobId is required");
+        }
+
+        try {
+            log.info(
+                "Triggering event ticket QR bulk email job - jobId: {}, eventId: {}, tenantId: {}",
+                request.getJobId(),
+                request.getEventId(),
+                request.getTenantId()
+            );
+
+            EventTicketQrBulkEmailResponse response = webClient
+                .post()
+                .uri(EVENT_TICKET_QR_BULK_EMAIL_ENDPOINT)
+                .bodyValue(request)
+                .retrieve()
+                .bodyToMono(EventTicketQrBulkEmailResponse.class)
+                .timeout(Duration.ofMillis(batchJobProperties.getTimeout()))
+                .block();
+
+            if (response == null) {
+                throw new BatchJobException("Received null response from batch job service", "nullresponse");
+            }
+
+            log.info(
+                "Event ticket QR bulk email job triggered. JobId: {}, Status: {}, EstimatedRecords: {}",
+                response.getJobId(),
+                response.getStatus(),
+                response.getEstimatedRecords()
+            );
+
+            return response;
+        } catch (WebClientResponseException.BadRequest e) {
+            log.warn("Bad request to batch job service: {}", e.getResponseBodyAsString(), e);
+            throw new IllegalArgumentException("Invalid request: " + e.getResponseBodyAsString(), e);
+        } catch (WebClientResponseException e) {
+            log.error("HTTP error triggering event ticket QR bulk email job: {} - {}", e.getStatusCode(), e.getResponseBodyAsString(), e);
+            throw new BatchJobException("HTTP " + e.getStatusCode() + ": " + e.getMessage(), "batchjobhttperror");
+        } catch (org.springframework.web.reactive.function.client.WebClientRequestException e) {
+            log.error("Connection error to batch job service: {}", e.getMessage(), e);
+            throw new BatchJobException("Batch job service is not available", "batchjobunavailable");
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (BatchJobException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Failed to trigger event ticket QR bulk email job: {}", e.getMessage(), e);
+            throw new BatchJobException("Failed to submit batch job: " + e.getMessage(), "batchjobsubmissionfailed");
+        }
+    }
+
     public StripeTicketBatchRefundResponse triggerStripeTicketBatchRefund(StripeTicketBatchRefundRequest request) {
         if (!batchJobProperties.getEnabled()) {
             log.warn("Batch job service is disabled. Skipping Stripe ticket batch refund trigger.");

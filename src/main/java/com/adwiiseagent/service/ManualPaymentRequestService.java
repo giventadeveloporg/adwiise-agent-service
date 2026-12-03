@@ -34,4 +34,12 @@ public interface ManualPaymentRequestService {
      * Trigger confirmation email batch job for manual payment request.
      */
     void triggerConfirmationEmail(Long paymentRequestId);
+
+    /**
+     * Generate the QR code when it is missing and queue the ticket email.
+     * Used when the ticket is already completed or the payment is already received.
+     *
+     * @param emailHostUrlPrefix live app origin embedded in the QR code; falls back to configured prefix when blank
+     */
+    void triggerTicketEmail(Long paymentRequestId, String emailHostUrlPrefix);
 }

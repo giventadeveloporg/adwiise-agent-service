@@ -5,6 +5,8 @@ import com.adwiiseagent.errors.BatchJobException;
 import com.adwiiseagent.service.BatchJobService;
 import com.adwiiseagent.service.dto.BatchJobRequest;
 import com.adwiiseagent.service.dto.BatchJobResponse;
+import com.adwiiseagent.service.dto.EventTicketQrBulkEmailRequest;
+import com.adwiiseagent.service.dto.EventTicketQrBulkEmailResponse;
 import com.adwiiseagent.service.dto.ManualPaymentSummaryJobRequest;
 import com.adwiiseagent.service.dto.ManualPaymentSummaryJobResponse;
 import com.adwiiseagent.service.dto.StripeFeesTaxUpdateRequest;
@@ -399,6 +401,70 @@ public class BatchJobResource {
             if (request.getStartDate().isAfter(request.getEndDate())) {
                 throw new BadRequestAlertException("startDate must be before or equal to endDate", ENTITY_NAME, "invaliddaterange");
             }
+        }
+    }
+
+    /**
+     * {@code POST /event-ticket-qr-bulk-email} : Email QR tickets to all COMPLETED holders for an event.
+     *
+     * Proxies to batch-jobs: {@code POST /api/batch-jobs/event-ticket-qr-bulk-email}
+     */
+    @PostMapping("/event-ticket-qr-bulk-email")
+    public ResponseEntity<?> triggerEventTicketQrBulkEmail(
+        @Valid @RequestBody EventTicketQrBulkEmailRequest request,
+        @RequestHeader(value = "Authorization", required = false) String authHeader,
+        @RequestHeader(value = "X-Tenant-Id", required = false) String tenantIdHeader
+    ) {
+        log.debug("REST request to trigger event ticket QR bulk email job: {}", request);
+
+        // Admin on-demand QR blast — not a Stripe payment cron; do not gate on isPaymentCronEnabled().
+
+        try {
+            authenticateRequest(authHeader);
+
+            EventTicketQrBulkEmailRequest jobRequest = new EventTicketQrBulkEmailRequest();
+            if (request != null) {
+                jobRequest.setEventId(request.getEventId());
+                jobRequest.setTenantId(request.getTenantId());
+                jobRequest.setJobId(request.getJobId());
+                jobRequest.setEmailHostUrlPrefix(request.getEmailHostUrlPrefix());
+            }
+            if (StringUtils.hasText(tenantIdHeader)) {
+                jobRequest.setTenantId(tenantIdHeader);
+            }
+
+            if (jobRequest.getEventId() == null) {
+                throw new BadRequestAlertException("eventId is required", ENTITY_NAME, "eventidrequired");
+            }
+            if (jobRequest.getTenantId() == null || jobRequest.getTenantId().isEmpty()) {
+                throw new BadRequestAlertException("tenantId is required", ENTITY_NAME, "tenantidrequired");
+            }
+            if (jobRequest.getEmailHostUrlPrefix() == null || jobRequest.getEmailHostUrlPrefix().isEmpty()) {
+                throw new BadRequestAlertException("emailHostUrlPrefix is required", ENTITY_NAME, "emailhosturlprefixrequired");
+            }
+
+            if (jobRequest.getJobId() == null || jobRequest.getJobId().isEmpty()) {
+                String jobId =
+                    "event-ticket-qr-bulk-" +
+                    java.time.ZonedDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) +
+                    "-" +
+                    jobRequest.getEventId();
+                jobRequest.setJobId(jobId);
+            }
+
+            EventTicketQrBulkEmailResponse response = batchJobService.triggerEventTicketQrBulkEmail(jobRequest);
+            return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
+        } catch (IllegalArgumentException e) {
+            log.warn("Invalid request: {}", e.getMessage());
+            throw new BadRequestAlertException(e.getMessage(), ENTITY_NAME, "invalidrequest");
+        } catch (BatchJobException e) {
+            log.error("Batch job exception: {}", e.getMessage(), e);
+            throw new BadRequestAlertException(e.getMessage(), ENTITY_NAME, e.getErrorKey());
+        } catch (BadRequestAlertException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Failed to trigger event ticket QR bulk email job: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 }

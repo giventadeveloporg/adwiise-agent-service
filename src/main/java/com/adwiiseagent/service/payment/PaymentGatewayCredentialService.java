@@ -6,6 +6,8 @@ import com.adwiiseagent.repository.PaymentGatewayCatalogRepository;
 import com.adwiiseagent.repository.PaymentProviderConfigRepository;
 import com.adwiiseagent.service.dto.PaymentGatewayCredentialDTO;
 import com.adwiiseagent.service.payment.encryption.PaymentCredentialEncryptionService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +21,7 @@ public class PaymentGatewayCredentialService {
     private final PaymentProviderConfigRepository configRepository;
     private final PaymentGatewayCatalogRepository catalogRepository;
     private final PaymentCredentialEncryptionService encryptionService;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public PaymentGatewayCredentialService(
         PaymentProviderConfigRepository configRepository,
@@ -76,6 +79,14 @@ public class PaymentGatewayCredentialService {
         row.setFallbackOrder(
             input.getFallbackOrder() == null ? (row.getFallbackOrder() == null ? 0 : row.getFallbackOrder()) : input.getFallbackOrder()
         );
+        // Persist PMD for ticket triple validation; fall back to configurationJson for older clients
+        String paymentMethodDomainId = blankToNull(input.getPaymentMethodDomainId());
+        if (paymentMethodDomainId == null) {
+            paymentMethodDomainId = extractPaymentMethodDomainId(input.getConfigurationJson());
+        }
+        if (paymentMethodDomainId != null) {
+            row.setPaymentMethodDomainId(paymentMethodDomainId);
+        }
         applySecret(input.getApiKey(), row::setProviderApiKeyEncrypted);
         applySecret(input.getSecretKey(), row::setProviderSecretKeyEncrypted);
         applySecret(input.getWebhookSecret(), row::setWebhookSecretEncrypted);
@@ -89,6 +100,7 @@ public class PaymentGatewayCredentialService {
         dto.setProviderName(row.getProviderName());
         dto.setPaymentUseCase(row.getPaymentUseCase());
         dto.setPublishableKey(row.getPublishableKey());
+        dto.setPaymentMethodDomainId(row.getPaymentMethodDomainId());
         dto.setConfigurationJson(row.getConfigurationJson());
         dto.setIsActive(row.getIsActive());
         dto.setFallbackOrder(row.getFallbackOrder());
@@ -105,6 +117,24 @@ public class PaymentGatewayCredentialService {
             dto.setWebhookSecret(decryptQuietly(row.getWebhookSecretEncrypted()));
         }
         return dto;
+    }
+
+    private String extractPaymentMethodDomainId(String configurationJson) {
+        if (!hasText(configurationJson)) {
+            return null;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(configurationJson.trim());
+            for (String key : List.of("paymentMethodDomainId", "payment_method_domain_id", "stripePaymentMethodDomainId")) {
+                JsonNode value = node.get(key);
+                if (value != null && value.isTextual() && hasText(value.asText())) {
+                    return value.asText().trim();
+                }
+            }
+        } catch (Exception ignored) {
+            // ignore malformed JSON — callers can still set the dedicated field
+        }
+        return null;
     }
 
     private void copyCatalog(PaymentGatewayCredentialDTO dto, PaymentGatewayCatalog catalog) {
