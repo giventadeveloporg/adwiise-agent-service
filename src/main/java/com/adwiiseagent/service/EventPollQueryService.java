@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import tech.jhipster.service.QueryService;
 
 /**
@@ -141,6 +142,20 @@ public class EventPollQueryService extends QueryService<EventPoll> {
                             root -> root.join(EventPoll_.createdBy, JoinType.LEFT).get(UserProfile_.id)
                         )
                     );
+            }
+            if (criteria.getSearch() != null && StringUtils.hasText(criteria.getSearch().getContains())) {
+                String searchText = criteria.getSearch().getContains().trim();
+                Specification<EventPoll> textSpec = AnyFieldSearch.anyFieldContains(searchText, "title", "description");
+                if (searchText.matches("\\d+")) {
+                    try {
+                        Long idVal = Long.parseLong(searchText);
+                        specification = specification.and(textSpec.or((root, query, cb) -> cb.equal(root.get(EventPoll_.id), idVal)));
+                    } catch (NumberFormatException e) {
+                        specification = specification.and(textSpec);
+                    }
+                } else {
+                    specification = specification.and(textSpec);
+                }
             }
         }
         return specification;

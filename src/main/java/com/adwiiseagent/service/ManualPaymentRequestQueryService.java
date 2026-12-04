@@ -14,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import tech.jhipster.service.QueryService;
 
 /**
@@ -80,6 +81,31 @@ public class ManualPaymentRequestQueryService extends QueryService<ManualPayment
                 specification =
                     specification.and(buildStringSpecification(criteria.getRequesterEmail(), ManualPaymentRequest_.requesterEmail));
             }
+            if (criteria.getRequesterFirstName() != null) {
+                specification =
+                    specification.and(buildStringSpecification(criteria.getRequesterFirstName(), ManualPaymentRequest_.requesterFirstName));
+            }
+            if (criteria.getRequesterLastName() != null) {
+                specification =
+                    specification.and(buildStringSpecification(criteria.getRequesterLastName(), ManualPaymentRequest_.requesterLastName));
+            }
+            if (criteria.getRequesterPhone() != null) {
+                specification =
+                    specification.and(buildStringSpecification(criteria.getRequesterPhone(), ManualPaymentRequest_.requesterPhone));
+            }
+            if (criteria.getPaymentHandle() != null) {
+                specification =
+                    specification.and(buildStringSpecification(criteria.getPaymentHandle(), ManualPaymentRequest_.paymentHandle));
+            }
+            if (criteria.getPaymentInstructions() != null) {
+                specification =
+                    specification.and(
+                        buildStringSpecification(criteria.getPaymentInstructions(), ManualPaymentRequest_.paymentInstructions)
+                    );
+            }
+            if (criteria.getBuyerNotes() != null) {
+                specification = specification.and(buildStringSpecification(criteria.getBuyerNotes(), ManualPaymentRequest_.buyerNotes));
+            }
             if (criteria.getAmountDue() != null) {
                 specification = specification.and(buildRangeSpecification(criteria.getAmountDue(), ManualPaymentRequest_.amountDue));
             }
@@ -95,6 +121,30 @@ public class ManualPaymentRequestQueryService extends QueryService<ManualPayment
             }
             if (criteria.getUpdatedAt() != null) {
                 specification = specification.and(buildRangeSpecification(criteria.getUpdatedAt(), ManualPaymentRequest_.updatedAt));
+            }
+            if (criteria.getSearch() != null && StringUtils.hasText(criteria.getSearch().getContains())) {
+                String searchText = criteria.getSearch().getContains().trim();
+                Specification<ManualPaymentRequest> textSpec = AnyFieldSearch.anyFieldContains(
+                    searchText,
+                    "requesterEmail",
+                    "requesterFirstName",
+                    "requesterLastName",
+                    "requesterPhone",
+                    "paymentHandle",
+                    "paymentInstructions",
+                    "buyerNotes"
+                );
+                if (searchText.matches("\\d+")) {
+                    try {
+                        Long idVal = Long.parseLong(searchText);
+                        specification =
+                            specification.and(textSpec.or((root, query, cb) -> cb.equal(root.get(ManualPaymentRequest_.id), idVal)));
+                    } catch (NumberFormatException e) {
+                        specification = specification.and(textSpec);
+                    }
+                } else {
+                    specification = specification.and(textSpec);
+                }
             }
         }
         return specification;

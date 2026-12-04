@@ -73,6 +73,10 @@ public class ManualPaymentRequest implements Serializable {
     @Column(name = "payment_instructions", columnDefinition = "TEXT")
     private String paymentInstructions;
 
+    @Size(max = 1000)
+    @Column(name = "buyer_notes", length = 1000)
+    private String buyerNotes;
+
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 30, nullable = false)
@@ -233,6 +237,19 @@ public class ManualPaymentRequest implements Serializable {
         this.paymentInstructions = paymentInstructions;
     }
 
+    public String getBuyerNotes() {
+        return buyerNotes;
+    }
+
+    public void setBuyerNotes(String buyerNotes) {
+        this.buyerNotes = buyerNotes;
+    }
+
+    public ManualPaymentRequest buyerNotes(String buyerNotes) {
+        this.setBuyerNotes(buyerNotes);
+        return this;
+    }
+
     public String getProofOfPaymentFileKey() {
         return proofOfPaymentFileKey;
     }
@@ -336,6 +353,9 @@ public class ManualPaymentRequest implements Serializable {
             "'" +
             ", status='" +
             getStatus() +
+            "'" +
+            ", buyerNotes='" +
+            getBuyerNotes() +
             "'" +
             ", proofOfPaymentFileKey='" +
             getProofOfPaymentFileKey() +

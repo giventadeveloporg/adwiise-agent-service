@@ -713,7 +713,7 @@ public class TicketGenerationService {
         }
 
         String qrScanUrlContent =
-            emailHostUrlPrefix + "/qrcode-scan/tickets" + "/events/" + eventId + "/transactions/" + ticketTransaction.getId();
+            emailHostUrlPrefix + "/admin/qrcode-scan/tickets/events/" + eventId + "/transactions/" + ticketTransaction.getId();
 
         log.info("QR scan URL content: {}", qrScanUrlContent);
 

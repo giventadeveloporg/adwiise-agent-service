@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Add admin_comments to event_ticket_transaction for admin-only free-text notes.
+        Schema: varchar(2000) nullable. Only add if column does not exist.
+    -->
+    <changeSet id="20261204090000-1" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="event_ticket_transaction"/>
+            <not>
+                <columnExists tableName="event_ticket_transaction" columnName="admin_comments"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="event_ticket_transaction">
+            <column name="admin_comments" type="varchar(2000)">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

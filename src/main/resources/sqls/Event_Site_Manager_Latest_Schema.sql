@@ -2848,6 +2848,7 @@ number_of_guests_checked_in integer,
 check_in_status character varying(20) DEFAULT 'NOT_CHECKED_IN'::character varying,
 check_in_time timestamp without time zone,
 check_out_time timestamp without time zone,
+admin_comments character varying(2000),
 
 CONSTRAINT check_email_format_transaction CHECK (((email)::text ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'::text)),
     CONSTRAINT check_transaction_amounts CHECK (((total_amount >= (0)::numeric) AND (tax_amount >= (0)::numeric) AND (discount_amount >= (0)::numeric) AND (refund_amount >= (0)::numeric) AND (final_amount >= (0)::numeric))),
@@ -2868,6 +2869,8 @@ CONSTRAINT check_email_format_transaction CHECK (((email)::text ~* '^[A-Za-z0-9.
 --
 
 COMMENT ON COLUMN public.event_ticket_transaction.discount_code_id IS 'Discount code used for this ticket purchase';
+
+COMMENT ON COLUMN public.event_ticket_transaction.admin_comments IS 'Admin-only free-text notes (not a status substitute)';
 
 
 --
@@ -5560,6 +5563,7 @@ CREATE TABLE public.manual_payment_request (
                                              payment_method_type VARCHAR(70) NOT NULL,
                                              payment_handle character varying(255),
                                              payment_instructions text,
+                                             buyer_notes character varying(1000),
                                              status character varying(30) DEFAULT 'REQUESTED' NOT NULL,
                                              proof_of_payment_file_key character varying(512),
                                              proof_of_payment_file_url character varying(1024),
@@ -5576,6 +5580,7 @@ CREATE TABLE public.manual_payment_request (
 );
 
 COMMENT ON TABLE public.manual_payment_request IS 'Manual payment requests with external payment methods and proof-of-payment tracking';
+COMMENT ON COLUMN public.manual_payment_request.buyer_notes IS 'Optional notes from the buyer at manual-payment checkout (public to organizers; not admin-only)';
 
 --
 -- TOC entry: manual_payment_summary_report

@@ -28,6 +28,23 @@ public class ManualPaymentRequestCriteria implements Serializable, Criteria {
 
     private StringFilter requesterEmail;
 
+    private StringFilter requesterFirstName;
+
+    private StringFilter requesterLastName;
+
+    private StringFilter requesterPhone;
+
+    private StringFilter paymentHandle;
+
+    private StringFilter paymentInstructions;
+
+    private StringFilter buyerNotes;
+
+    /**
+     * Multi-field OR search (search.contains) across requester/handle/instructions/buyerNotes (+ id when digits).
+     */
+    private StringFilter search;
+
     private RangeFilter<java.math.BigDecimal> amountDue;
 
     private Filter<ManualPaymentMethodType> paymentMethodType;
@@ -48,6 +65,13 @@ public class ManualPaymentRequestCriteria implements Serializable, Criteria {
         this.eventId = other.eventId == null ? null : other.eventId.copy();
         this.ticketTransactionId = other.ticketTransactionId == null ? null : other.ticketTransactionId.copy();
         this.requesterEmail = other.requesterEmail == null ? null : other.requesterEmail.copy();
+        this.requesterFirstName = other.requesterFirstName == null ? null : other.requesterFirstName.copy();
+        this.requesterLastName = other.requesterLastName == null ? null : other.requesterLastName.copy();
+        this.requesterPhone = other.requesterPhone == null ? null : other.requesterPhone.copy();
+        this.paymentHandle = other.paymentHandle == null ? null : other.paymentHandle.copy();
+        this.paymentInstructions = other.paymentInstructions == null ? null : other.paymentInstructions.copy();
+        this.buyerNotes = other.buyerNotes == null ? null : other.buyerNotes.copy();
+        this.search = other.search == null ? null : other.search.copy();
         this.amountDue = other.amountDue == null ? null : other.amountDue.copy();
         this.paymentMethodType = other.paymentMethodType == null ? null : other.paymentMethodType.copy();
         this.status = other.status == null ? null : other.status.copy();
@@ -134,6 +158,111 @@ public class ManualPaymentRequestCriteria implements Serializable, Criteria {
 
     public void setRequesterEmail(StringFilter requesterEmail) {
         this.requesterEmail = requesterEmail;
+    }
+
+    public StringFilter getRequesterFirstName() {
+        return requesterFirstName;
+    }
+
+    public StringFilter requesterFirstName() {
+        if (requesterFirstName == null) {
+            requesterFirstName = new StringFilter();
+        }
+        return requesterFirstName;
+    }
+
+    public void setRequesterFirstName(StringFilter requesterFirstName) {
+        this.requesterFirstName = requesterFirstName;
+    }
+
+    public StringFilter getRequesterLastName() {
+        return requesterLastName;
+    }
+
+    public StringFilter requesterLastName() {
+        if (requesterLastName == null) {
+            requesterLastName = new StringFilter();
+        }
+        return requesterLastName;
+    }
+
+    public void setRequesterLastName(StringFilter requesterLastName) {
+        this.requesterLastName = requesterLastName;
+    }
+
+    public StringFilter getRequesterPhone() {
+        return requesterPhone;
+    }
+
+    public StringFilter requesterPhone() {
+        if (requesterPhone == null) {
+            requesterPhone = new StringFilter();
+        }
+        return requesterPhone;
+    }
+
+    public void setRequesterPhone(StringFilter requesterPhone) {
+        this.requesterPhone = requesterPhone;
+    }
+
+    public StringFilter getPaymentHandle() {
+        return paymentHandle;
+    }
+
+    public StringFilter paymentHandle() {
+        if (paymentHandle == null) {
+            paymentHandle = new StringFilter();
+        }
+        return paymentHandle;
+    }
+
+    public void setPaymentHandle(StringFilter paymentHandle) {
+        this.paymentHandle = paymentHandle;
+    }
+
+    public StringFilter getPaymentInstructions() {
+        return paymentInstructions;
+    }
+
+    public StringFilter paymentInstructions() {
+        if (paymentInstructions == null) {
+            paymentInstructions = new StringFilter();
+        }
+        return paymentInstructions;
+    }
+
+    public void setPaymentInstructions(StringFilter paymentInstructions) {
+        this.paymentInstructions = paymentInstructions;
+    }
+
+    public StringFilter getBuyerNotes() {
+        return buyerNotes;
+    }
+
+    public StringFilter buyerNotes() {
+        if (buyerNotes == null) {
+            buyerNotes = new StringFilter();
+        }
+        return buyerNotes;
+    }
+
+    public void setBuyerNotes(StringFilter buyerNotes) {
+        this.buyerNotes = buyerNotes;
+    }
+
+    public StringFilter getSearch() {
+        return search;
+    }
+
+    public StringFilter search() {
+        if (search == null) {
+            search = new StringFilter();
+        }
+        return search;
+    }
+
+    public void setSearch(StringFilter search) {
+        this.search = search;
     }
 
     public RangeFilter<java.math.BigDecimal> getAmountDue() {
@@ -230,6 +359,13 @@ public class ManualPaymentRequestCriteria implements Serializable, Criteria {
             Objects.equals(eventId, that.eventId) &&
             Objects.equals(ticketTransactionId, that.ticketTransactionId) &&
             Objects.equals(requesterEmail, that.requesterEmail) &&
+            Objects.equals(requesterFirstName, that.requesterFirstName) &&
+            Objects.equals(requesterLastName, that.requesterLastName) &&
+            Objects.equals(requesterPhone, that.requesterPhone) &&
+            Objects.equals(paymentHandle, that.paymentHandle) &&
+            Objects.equals(paymentInstructions, that.paymentInstructions) &&
+            Objects.equals(buyerNotes, that.buyerNotes) &&
+            Objects.equals(search, that.search) &&
             Objects.equals(amountDue, that.amountDue) &&
             Objects.equals(paymentMethodType, that.paymentMethodType) &&
             Objects.equals(status, that.status) &&
@@ -247,6 +383,13 @@ public class ManualPaymentRequestCriteria implements Serializable, Criteria {
             eventId,
             ticketTransactionId,
             requesterEmail,
+            requesterFirstName,
+            requesterLastName,
+            requesterPhone,
+            paymentHandle,
+            paymentInstructions,
+            buyerNotes,
+            search,
             amountDue,
             paymentMethodType,
             status,
@@ -265,6 +408,13 @@ public class ManualPaymentRequestCriteria implements Serializable, Criteria {
             (eventId != null ? "eventId=" + eventId + ", " : "") +
             (ticketTransactionId != null ? "ticketTransactionId=" + ticketTransactionId + ", " : "") +
             (requesterEmail != null ? "requesterEmail=" + requesterEmail + ", " : "") +
+            (requesterFirstName != null ? "requesterFirstName=" + requesterFirstName + ", " : "") +
+            (requesterLastName != null ? "requesterLastName=" + requesterLastName + ", " : "") +
+            (requesterPhone != null ? "requesterPhone=" + requesterPhone + ", " : "") +
+            (paymentHandle != null ? "paymentHandle=" + paymentHandle + ", " : "") +
+            (paymentInstructions != null ? "paymentInstructions=" + paymentInstructions + ", " : "") +
+            (buyerNotes != null ? "buyerNotes=" + buyerNotes + ", " : "") +
+            (search != null ? "search=" + search + ", " : "") +
             (amountDue != null ? "amountDue=" + amountDue + ", " : "") +
             (paymentMethodType != null ? "paymentMethodType=" + paymentMethodType + ", " : "") +
             (status != null ? "status=" + status + ", " : "") +

@@ -49,6 +49,9 @@ public class ManualPaymentRequestDTO implements Serializable {
 
     private String paymentInstructions;
 
+    @Size(max = 1000)
+    private String buyerNotes;
+
     @NotNull
     private ManualPaymentStatus status;
 
@@ -212,6 +215,14 @@ public class ManualPaymentRequestDTO implements Serializable {
         this.paymentInstructions = paymentInstructions;
     }
 
+    public String getBuyerNotes() {
+        return buyerNotes;
+    }
+
+    public void setBuyerNotes(String buyerNotes) {
+        this.buyerNotes = buyerNotes;
+    }
+
     public ManualPaymentStatus getStatus() {
         return status;
     }
@@ -325,6 +336,9 @@ public class ManualPaymentRequestDTO implements Serializable {
             "'" +
             ", status='" +
             getStatus() +
+            "'" +
+            ", buyerNotes='" +
+            getBuyerNotes() +
             "'" +
             "}"
         );

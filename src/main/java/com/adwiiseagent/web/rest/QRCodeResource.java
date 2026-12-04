@@ -337,7 +337,8 @@ public class QRCodeResource implements TicketEmailSender {
 
         try {
             // Build QR scan URL content
-            String qrScanUrlContent = emailHostUrlPrefix + "/qrcode-scan/tickets/events/" + eventId + "/transactions/" + transactionId;
+            String qrScanUrlContent =
+                emailHostUrlPrefix + "/admin/qrcode-scan/tickets/events/" + eventId + "/transactions/" + transactionId;
             log.debug("QR scan URL content: {}", qrScanUrlContent);
 
             // Generate and upload QR code using injected service

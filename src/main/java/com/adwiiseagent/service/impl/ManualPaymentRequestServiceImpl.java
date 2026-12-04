@@ -5,6 +5,7 @@ import com.adwiiseagent.domain.EventTicketTransaction;
 import com.adwiiseagent.domain.EventTicketTransactionItem;
 import com.adwiiseagent.domain.EventTicketType;
 import com.adwiiseagent.domain.ManualPaymentRequest;
+import com.adwiiseagent.domain.enumeration.ManualPaymentMethodType;
 import com.adwiiseagent.domain.enumeration.ManualPaymentStatus;
 import com.adwiiseagent.errors.BadRequestAlertException;
 import com.adwiiseagent.repository.EventDetailsRepository;
@@ -12,12 +13,14 @@ import com.adwiiseagent.repository.EventTicketTransactionItemRepository;
 import com.adwiiseagent.repository.EventTicketTransactionRepository;
 import com.adwiiseagent.repository.EventTicketTypeRepository;
 import com.adwiiseagent.repository.ManualPaymentRequestRepository;
+import com.adwiiseagent.service.EventManualPaymentMethodService;
 import com.adwiiseagent.service.ManualPaymentBatchJobService;
 import com.adwiiseagent.service.ManualPaymentRequestService;
 import com.adwiiseagent.service.QRCodeService;
 import com.adwiiseagent.service.S3Service;
 import com.adwiiseagent.service.dto.CartItemDTO;
 import com.adwiiseagent.service.dto.EventDetailsDTO;
+import com.adwiiseagent.service.dto.EventManualPaymentMethodDTO;
 import com.adwiiseagent.service.dto.EventTicketTransactionDTO;
 import com.adwiiseagent.service.dto.EventTicketTransactionItemDTO;
 import com.adwiiseagent.service.dto.ManualPaymentConfirmationEmailJobRequest;
@@ -72,6 +75,7 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
     private final QRCodeService qrCodeService;
     private final ManualPaymentBatchJobService manualPaymentBatchJobService;
     private final ObjectMapper objectMapper;
+    private final EventManualPaymentMethodService eventManualPaymentMethodService;
 
     @Value("${app.email-host-url-prefix:}")
     private String emailHostUrlPrefix;
@@ -90,7 +94,8 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
         EventDetailsMapper eventDetailsMapper,
         QRCodeService qrCodeService,
         ManualPaymentBatchJobService manualPaymentBatchJobService,
-        ObjectMapper objectMapper
+        ObjectMapper objectMapper,
+        EventManualPaymentMethodService eventManualPaymentMethodService
     ) {
         this.manualPaymentRequestRepository = manualPaymentRequestRepository;
         this.manualPaymentRequestMapper = manualPaymentRequestMapper;
@@ -106,6 +111,7 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
         this.qrCodeService = qrCodeService;
         this.manualPaymentBatchJobService = manualPaymentBatchJobService;
         this.objectMapper = objectMapper;
+        this.eventManualPaymentMethodService = eventManualPaymentMethodService;
     }
 
     @Override
@@ -136,6 +142,18 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
 
         if (Boolean.FALSE.equals(event.getIsActive())) {
             throw new BadRequestAlertException("Event is not active", "manualPaymentRequest", "eventNotActive");
+        }
+
+        // Only methods the event accepts are allowed. Keep a copy of the pay-to details the buyer saw
+        // (payment_handle, payment_instructions) on the request for the confirmation email and admins.
+        if (dto.getPaymentMethodType() != null) {
+            String methodTenantId = event.getTenantId() != null ? event.getTenantId() : dto.getTenantId();
+            eventManualPaymentMethodService
+                .resolveForRequest(methodTenantId, event.getId(), dto.getPaymentMethodType())
+                .ifPresent(method -> {
+                    dto.setPaymentHandle(method.getPaymentHandle());
+                    dto.setPaymentInstructions(buildPaymentInstructions(method));
+                });
         }
 
         // Reconstruct cart from selectedTickets if cart is not provided
@@ -813,6 +831,7 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
                 paymentRequest.getPaymentMethodType() != null ? paymentRequest.getPaymentMethodType().toString() : null
             );
             request.setAmount(paymentRequest.getAmountDue());
+            request.setPaymentHandle(paymentRequest.getPaymentHandle());
             request.setPaymentInstructions(paymentRequest.getPaymentInstructions());
 
             if (event != null) {
@@ -877,7 +896,7 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
             prefix = prefix.substring(0, prefix.length() - 1);
         }
         try {
-            String qrScanUrlContent = prefix + "/qrcode-scan/tickets/events/" + txn.getEventId() + "/transactions/" + txn.getId();
+            String qrScanUrlContent = prefix + "/admin/qrcode-scan/tickets/events/" + txn.getEventId() + "/transactions/" + txn.getId();
             String qrUrl = qrCodeService.generateAndUploadQRCode(
                 qrScanUrlContent,
                 txn.getEventId(),
@@ -979,5 +998,21 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
             return "dev";
         }
         return "dev";
+    }
+
+    /** Buyer-facing pay-to text kept on the request: who to pay, then any extra instructions. */
+    private static String buildPaymentInstructions(EventManualPaymentMethodDTO method) {
+        StringBuilder sb = new StringBuilder();
+        if (method.getPayeeName() != null && !method.getPayeeName().isBlank()) {
+            sb.append(method.getPaymentMethodType() == ManualPaymentMethodType.CHECK ? "Make check payable to: " : "Pay to: ");
+            sb.append(method.getPayeeName().trim());
+        }
+        if (method.getInstructions() != null && !method.getInstructions().isBlank()) {
+            if (sb.length() > 0) {
+                sb.append(". ");
+            }
+            sb.append(method.getInstructions().trim());
+        }
+        return sb.length() == 0 ? null : sb.toString();
     }
 }

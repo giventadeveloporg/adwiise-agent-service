@@ -103,6 +103,12 @@ public class EventTicketTransactionCriteria implements Serializable, Criteria {
     private ZonedDateTimeFilter checkInTime;
 
     private ZonedDateTimeFilter checkOutTime;
+
+    private StringFilter adminComments;
+
+    /** Text matched against several fields at once ({@code search.contains}). */
+    private StringFilter search;
+
     private Boolean distinct;
 
     public EventTicketTransactionCriteria() {}
@@ -150,6 +156,8 @@ public class EventTicketTransactionCriteria implements Serializable, Criteria {
         this.numberOfGuestsCheckedIn = other.numberOfGuestsCheckedIn == null ? null : other.numberOfGuestsCheckedIn.copy();
         this.checkInTime = other.checkInTime == null ? null : other.checkInTime.copy();
         this.checkOutTime = other.checkOutTime == null ? null : other.checkOutTime.copy();
+        this.adminComments = other.adminComments == null ? null : other.adminComments.copy();
+        this.search = other.search == null ? null : other.search.copy();
         this.eventId = other.eventId == null ? null : other.eventId.copy();
         this.userId = other.userId == null ? null : other.userId.copy();
         this.distinct = other.distinct;
@@ -790,6 +798,36 @@ public class EventTicketTransactionCriteria implements Serializable, Criteria {
         this.checkOutTime = checkOutTime;
     }
 
+    public StringFilter getAdminComments() {
+        return adminComments;
+    }
+
+    public StringFilter adminComments() {
+        if (adminComments == null) {
+            adminComments = new StringFilter();
+        }
+        return adminComments;
+    }
+
+    public void setAdminComments(StringFilter adminComments) {
+        this.adminComments = adminComments;
+    }
+
+    public StringFilter getSearch() {
+        return search;
+    }
+
+    public StringFilter search() {
+        if (search == null) {
+            search = new StringFilter();
+        }
+        return search;
+    }
+
+    public void setSearch(StringFilter search) {
+        this.search = search;
+    }
+
     public Boolean getDistinct() {
         return distinct;
     }
@@ -851,6 +889,8 @@ public class EventTicketTransactionCriteria implements Serializable, Criteria {
             Objects.equals(numberOfGuestsCheckedIn, that.numberOfGuestsCheckedIn) &&
             Objects.equals(checkInTime, that.checkInTime) &&
             Objects.equals(checkOutTime, that.checkOutTime) &&
+            Objects.equals(adminComments, that.adminComments) &&
+            Objects.equals(search, that.search) &&
             Objects.equals(eventId, that.eventId) &&
             Objects.equals(userId, that.userId) &&
             Objects.equals(distinct, that.distinct)
@@ -903,6 +943,8 @@ public class EventTicketTransactionCriteria implements Serializable, Criteria {
             numberOfGuestsCheckedIn,
             checkInTime,
             checkOutTime,
+            adminComments,
+            search,
             distinct
         );
     }
@@ -954,6 +996,8 @@ public class EventTicketTransactionCriteria implements Serializable, Criteria {
             (numberOfGuestsCheckedIn != null ? "numberOfGuestsCheckedIn=" + numberOfGuestsCheckedIn + ", " : "") +
             (checkInTime != null ? "checkInTime=" + checkInTime + ", " : "") +
             (checkOutTime != null ? "checkOutTime=" + checkOutTime + ", " : "") +
+            (adminComments != null ? "adminComments=" + adminComments + ", " : "") +
+            (search != null ? "search=" + search + ", " : "") +
             (eventId != null ? "eventId=" + eventId + ", " : "") +
             (userId != null ? "userId=" + userId + ", " : "") +
 

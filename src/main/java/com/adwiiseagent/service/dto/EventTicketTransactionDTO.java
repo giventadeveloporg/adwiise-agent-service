@@ -129,6 +129,9 @@ public class EventTicketTransactionDTO implements Serializable {
 
     private ZonedDateTime checkOutTime;
 
+    @Size(max = 2000)
+    private String adminComments;
+
     // Nested transaction items (for response only, not persisted)
     private List<EventTicketTransactionItemDTO> transactionItems;
 
@@ -492,6 +495,14 @@ public class EventTicketTransactionDTO implements Serializable {
         this.checkOutTime = checkOutTime;
     }
 
+    public String getAdminComments() {
+        return adminComments;
+    }
+
+    public void setAdminComments(String adminComments) {
+        this.adminComments = adminComments;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -560,6 +571,7 @@ public class EventTicketTransactionDTO implements Serializable {
             ", numberOfGuestsCheckedIn=" + getNumberOfGuestsCheckedIn() +
             ", checkInTime='" + getCheckInTime() + "'" +
             ", checkOutTime='" + getCheckOutTime() + "'" +
+            ", adminComments='" + getAdminComments() + "'" +
             "}";
     }
 }

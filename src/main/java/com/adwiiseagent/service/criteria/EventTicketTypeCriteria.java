@@ -63,6 +63,9 @@ public class EventTicketTypeCriteria implements Serializable, Criteria {
 
     private LongFilter eventId;
 
+    /** Multi-field OR search (search.contains) across name/description/code (+ id when digits). */
+    private StringFilter search;
+
     private Boolean distinct;
 
     public EventTicketTypeCriteria() {}
@@ -89,6 +92,7 @@ public class EventTicketTypeCriteria implements Serializable, Criteria {
         this.createdAt = other.createdAt == null ? null : other.createdAt.copy();
         this.updatedAt = other.updatedAt == null ? null : other.updatedAt.copy();
         this.eventId = other.eventId == null ? null : other.eventId.copy();
+        this.search = other.search == null ? null : other.search.copy();
         this.distinct = other.distinct;
     }
 
@@ -412,6 +416,21 @@ public class EventTicketTypeCriteria implements Serializable, Criteria {
         this.eventId = eventId;
     }
 
+    public StringFilter getSearch() {
+        return search;
+    }
+
+    public StringFilter search() {
+        if (search == null) {
+            search = new StringFilter();
+        }
+        return search;
+    }
+
+    public void setSearch(StringFilter search) {
+        this.search = search;
+    }
+
     public Boolean getDistinct() {
         return distinct;
     }
@@ -451,6 +470,7 @@ public class EventTicketTypeCriteria implements Serializable, Criteria {
             Objects.equals(createdAt, that.createdAt) &&
             Objects.equals(updatedAt, that.updatedAt) &&
             Objects.equals(eventId, that.eventId) &&
+            Objects.equals(search, that.search) &&
             Objects.equals(distinct, that.distinct)
         );
     }
@@ -479,6 +499,7 @@ public class EventTicketTypeCriteria implements Serializable, Criteria {
             createdAt,
             updatedAt,
             eventId,
+            search,
             distinct
         );
     }
@@ -508,6 +529,7 @@ public class EventTicketTypeCriteria implements Serializable, Criteria {
             (createdAt != null ? "createdAt=" + createdAt + ", " : "") +
             (updatedAt != null ? "updatedAt=" + updatedAt + ", " : "") +
             (eventId != null ? "eventId=" + eventId + ", " : "") +
+            (search != null ? "search=" + search + ", " : "") +
             (distinct != null ? "distinct=" + distinct + ", " : "") +
             "}";
     }

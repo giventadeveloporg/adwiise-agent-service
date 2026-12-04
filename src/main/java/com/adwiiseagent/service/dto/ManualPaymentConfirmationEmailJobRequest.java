@@ -19,6 +19,7 @@ public class ManualPaymentConfirmationEmailJobRequest implements Serializable {
     private String recipientName;
     private String paymentMethod;
     private BigDecimal amount;
+    private String paymentHandle;
     private String paymentInstructions;
     private String eventTitle;
     private String eventDate;
@@ -87,6 +88,14 @@ public class ManualPaymentConfirmationEmailJobRequest implements Serializable {
 
     public void setPaymentInstructions(String paymentInstructions) {
         this.paymentInstructions = paymentInstructions;
+    }
+
+    public String getPaymentHandle() {
+        return paymentHandle;
+    }
+
+    public void setPaymentHandle(String paymentHandle) {
+        this.paymentHandle = paymentHandle;
     }
 
     public String getEventTitle() {

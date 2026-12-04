@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Add buyer_notes to manual_payment_request for optional public buyer notes at checkout.
+        Schema: varchar(1000) nullable. Only add if column does not exist.
+    -->
+    <changeSet id="20261204143000-1" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="manual_payment_request"/>
+            <not>
+                <columnExists tableName="manual_payment_request" columnName="buyer_notes"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="manual_payment_request">
+            <column name="buyer_notes" type="varchar(1000)">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

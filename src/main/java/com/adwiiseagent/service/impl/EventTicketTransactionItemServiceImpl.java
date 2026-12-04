@@ -480,13 +480,10 @@ public class EventTicketTransactionItemServiceImpl implements EventTicketTransac
                         try {
                             String qrScanUrlContent =
                                 qrScanUrlPrefix +
-                                "/qrcode-scan/tickets" +
-                                "/events/" +
+                                "/admin/qrcode-scan/tickets/events/" +
                                 transaction.getEventId() +
                                 "/transactions/" +
-                                transaction.getId(); // or any QR
-                            // content
-                            // logic
+                                transaction.getId();
                             String qrCodeImageUrl = qrCodeService.generateAndUploadQRCode(
                                 qrScanUrlContent,
                                 transaction.getEventId(),

@@ -179,6 +179,10 @@ public class EventTicketTransaction implements Serializable {
     @Column(name = "check_out_time")
     private ZonedDateTime checkOutTime;
 
+    @Size(max = 2000)
+    @Column(name = "admin_comments", length = 2000)
+    private String adminComments;
+
     /* @ManyToOne(fetch = FetchType.LAZY)
     @JsonIgnoreProperties(value = { "createdBy", "eventType" }, allowSetters = true)
     private EventDetails event;
@@ -749,6 +753,19 @@ public class EventTicketTransaction implements Serializable {
         this.checkOutTime = checkOutTime;
     }
 
+    public String getAdminComments() {
+        return this.adminComments;
+    }
+
+    public EventTicketTransaction adminComments(String adminComments) {
+        this.setAdminComments(adminComments);
+        return this;
+    }
+
+    public void setAdminComments(String adminComments) {
+        this.adminComments = adminComments;
+    }
+
     /*public EventDetails getEvent() {
         return this.event;
     }
@@ -841,6 +858,7 @@ public class EventTicketTransaction implements Serializable {
             ", numberOfGuestsCheckedIn=" + getNumberOfGuestsCheckedIn() +
             ", checkInTime='" + getCheckInTime() + "'" +
             ", checkOutTime='" + getCheckOutTime() + "'" +
+            ", adminComments='" + getAdminComments() + "'" +
             "}";
     }
 }

@@ -49,6 +49,9 @@ public class DiscountCodeCriteria implements Serializable, Criteria {
 
     private StringFilter tenantId;
 
+    /** Multi-field OR search (search.contains) across code/description (+ id when digits). */
+    private StringFilter search;
+
     private Boolean distinct;
 
     public DiscountCodeCriteria() {}
@@ -68,6 +71,7 @@ public class DiscountCodeCriteria implements Serializable, Criteria {
         this.updatedAt = other.updatedAt == null ? null : other.updatedAt.copy();
         this.eventId = other.eventId == null ? null : other.eventId.copy();
         this.tenantId = other.tenantId == null ? null : other.tenantId.copy();
+        this.search = other.search == null ? null : other.search.copy();
         this.distinct = other.distinct;
     }
 
@@ -286,6 +290,21 @@ public class DiscountCodeCriteria implements Serializable, Criteria {
         this.tenantId = tenantId;
     }
 
+    public StringFilter getSearch() {
+        return search;
+    }
+
+    public StringFilter search() {
+        if (search == null) {
+            search = new StringFilter();
+        }
+        return search;
+    }
+
+    public void setSearch(StringFilter search) {
+        this.search = search;
+    }
+
     public Boolean getDistinct() {
         return distinct;
     }
@@ -318,6 +337,7 @@ public class DiscountCodeCriteria implements Serializable, Criteria {
             Objects.equals(updatedAt, that.updatedAt) &&
             Objects.equals(eventId, that.eventId) &&
             Objects.equals(tenantId, that.tenantId) &&
+            Objects.equals(search, that.search) &&
             Objects.equals(distinct, that.distinct)
         );
     }
@@ -339,6 +359,7 @@ public class DiscountCodeCriteria implements Serializable, Criteria {
             updatedAt,
             eventId,
             tenantId,
+            search,
             distinct
         );
     }
@@ -361,6 +382,7 @@ public class DiscountCodeCriteria implements Serializable, Criteria {
             (updatedAt != null ? "updatedAt=" + updatedAt + ", " : "") +
             (eventId != null ? "eventId=" + eventId + ", " : "") +
             (tenantId != null ? "tenantId=" + tenantId + ", " : "") +
+            (search != null ? "search=" + search + ", " : "") +
             (distinct != null ? "distinct=" + distinct + ", " : "") +
             "}";
     }

@@ -14,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import tech.jhipster.service.QueryService;
 
 /**
@@ -127,6 +128,20 @@ public class DiscountCodeQueryService extends QueryService<DiscountCode> {
             }
             if (criteria.getTenantId() != null) {
                 specification = specification.and(buildStringSpecification(criteria.getTenantId(), DiscountCode_.tenantId));
+            }
+            if (criteria.getSearch() != null && StringUtils.hasText(criteria.getSearch().getContains())) {
+                String searchText = criteria.getSearch().getContains().trim();
+                Specification<DiscountCode> textSpec = AnyFieldSearch.anyFieldContains(searchText, "code", "description");
+                if (searchText.matches("\\d+")) {
+                    try {
+                        Long idVal = Long.parseLong(searchText);
+                        specification = specification.and(textSpec.or((root, query, cb) -> cb.equal(root.get(DiscountCode_.id), idVal)));
+                    } catch (NumberFormatException e) {
+                        specification = specification.and(textSpec);
+                    }
+                } else {
+                    specification = specification.and(textSpec);
+                }
             }
         }
         return specification;

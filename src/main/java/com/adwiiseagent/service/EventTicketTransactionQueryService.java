@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import tech.jhipster.service.QueryService;
 
 /**
@@ -280,6 +281,34 @@ public class EventTicketTransactionQueryService extends QueryService<EventTicket
             if (criteria.getCheckOutTime() != null) {
                 specification =
                     specification.and(buildRangeSpecification(criteria.getCheckOutTime(), EventTicketTransaction_.checkOutTime));
+            }
+            if (criteria.getAdminComments() != null) {
+                specification =
+                    specification.and(buildStringSpecification(criteria.getAdminComments(), EventTicketTransaction_.adminComments));
+            }
+            if (criteria.getSearch() != null && StringUtils.hasText(criteria.getSearch().getContains())) {
+                String searchText = criteria.getSearch().getContains().trim();
+                Specification<EventTicketTransaction> textSpec = AnyFieldSearch.anyFieldContains(
+                    searchText,
+                    "email",
+                    "firstName",
+                    "lastName",
+                    "phone",
+                    "transactionReference",
+                    "paymentReference",
+                    "adminComments"
+                );
+                if (searchText.matches("\\d+")) {
+                    try {
+                        Long idVal = Long.parseLong(searchText);
+                        specification =
+                            specification.and(textSpec.or((root, query, cb) -> cb.equal(root.get(EventTicketTransaction_.id), idVal)));
+                    } catch (NumberFormatException e) {
+                        specification = specification.and(textSpec);
+                    }
+                } else {
+                    specification = specification.and(textSpec);
+                }
             }
         }
         return specification;
