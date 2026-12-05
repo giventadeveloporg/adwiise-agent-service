@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Facility rental booking tables. Same SQL as
+        adwiise-agent-database-repo SQLS/migrations/20261205180000_facility_rental_booking.sql
+    -->
+    <changeSet id="20261205180000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_settings"/>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+-- Facility rental booking (Keyhall-style request → approve → deposit → confirm).
+-- Safe to run twice. Mirrors adwiise_agent_Latest_Schema.sql and service Liquibase.
+
+-- Sequences
+CREATE SEQUENCE IF NOT EXISTS public.facility_space_id_seq
+    INCREMENT BY 1 NO MINVALUE NO MAXVALUE START WITH 1 CACHE 1;
+CREATE SEQUENCE IF NOT EXISTS public.facility_rate_plan_id_seq
+    INCREMENT BY 1 NO MINVALUE NO MAXVALUE START WITH 1 CACHE 1;
+CREATE SEQUENCE IF NOT EXISTS public.facility_blackout_id_seq
+    INCREMENT BY 1 NO MINVALUE NO MAXVALUE START WITH 1 CACHE 1;
+CREATE SEQUENCE IF NOT EXISTS public.facility_booking_id_seq
+    INCREMENT BY 1 NO MINVALUE NO MAXVALUE START WITH 1 CACHE 1;
+
+-- 1. facility_space
+CREATE TABLE IF NOT EXISTS public.facility_space (
+    id bigint DEFAULT nextval('public.facility_space_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    name character varying(255) NOT NULL,
+    slug character varying(128) NOT NULL,
+    description text,
+    capacity integer,
+    address_text character varying(1024),
+    image_urls_json text,
+    is_active boolean DEFAULT true NOT NULL,
+    is_public boolean DEFAULT true NOT NULL,
+    sort_order integer DEFAULT 0 NOT NULL,
+    school_facility_id bigint,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT facility_space_pkey PRIMARY KEY (id),
+    CONSTRAINT ux_facility_space__tenant_slug UNIQUE (tenant_id, slug),
+    CONSTRAINT fk_facility_space__tenant_id FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_facility_space__school_facility') THEN
+        ALTER TABLE public.facility_space
+            ADD CONSTRAINT fk_facility_space__school_facility
+            FOREIGN KEY (school_facility_id) REFERENCES public.school_facility(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS idx_facility_space_tenant_active
+    ON public.facility_space (tenant_id, is_active, is_public, sort_order);
+COMMENT ON TABLE public.facility_space IS 'Rentable unit (hall, classroom, gym) for church/org facility rental. Distinct from school_facility brochure rows.';
+DROP TRIGGER IF EXISTS trg_facility_space_updated_at ON public.facility_space;
+CREATE TRIGGER trg_facility_space_updated_at
+    BEFORE UPDATE ON public.facility_space
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+-- 2. facility_rate_plan
+CREATE TABLE IF NOT EXISTS public.facility_rate_plan (
+    id bigint DEFAULT nextval('public.facility_rate_plan_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    facility_space_id bigint NOT NULL,
+    rate_type character varying(32) NOT NULL,
+    amount numeric(21,2) DEFAULT 0 NOT NULL,
+    currency character varying(3) DEFAULT 'USD' NOT NULL,
+    min_hours numeric(10,2),
+    deposit_amount numeric(21,2) DEFAULT 0 NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    label character varying(255),
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT facility_rate_plan_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_facility_rate_plan__rate_type CHECK (rate_type IN ('HOURLY', 'HALF_DAY', 'FULL_DAY', 'CUSTOM')),
+    CONSTRAINT fk_facility_rate_plan__tenant_id FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_facility_rate_plan__space FOREIGN KEY (facility_space_id) REFERENCES public.facility_space(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_facility_rate_plan_space
+    ON public.facility_rate_plan (facility_space_id, is_active);
+COMMENT ON TABLE public.facility_rate_plan IS 'Pricing for a facility_space: hourly, half-day, full-day, or custom.';
+DROP TRIGGER IF EXISTS trg_facility_rate_plan_updated_at ON public.facility_rate_plan;
+CREATE TRIGGER trg_facility_rate_plan_updated_at
+    BEFORE UPDATE ON public.facility_rate_plan
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+-- 3. facility_blackout
+CREATE TABLE IF NOT EXISTS public.facility_blackout (
+    id bigint DEFAULT nextval('public.facility_blackout_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    facility_space_id bigint,
+    start_at timestamp with time zone NOT NULL,
+    end_at timestamp with time zone NOT NULL,
+    reason character varying(1024),
+    all_day boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT facility_blackout_pkey PRIMARY KEY (id),
+    CONSTRAINT fk_facility_blackout__tenant_id FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_facility_blackout__space FOREIGN KEY (facility_space_id) REFERENCES public.facility_space(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_facility_blackout_tenant_range
+    ON public.facility_blackout (tenant_id, start_at, end_at);
+COMMENT ON TABLE public.facility_blackout IS 'Blocked windows. Null facility_space_id means all spaces for the tenant.';
+DROP TRIGGER IF EXISTS trg_facility_blackout_updated_at ON public.facility_blackout;
+CREATE TRIGGER trg_facility_blackout_updated_at
+    BEFORE UPDATE ON public.facility_blackout
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+-- 4. facility_booking
+CREATE TABLE IF NOT EXISTS public.facility_booking (
+    id bigint DEFAULT nextval('public.facility_booking_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    facility_space_id bigint NOT NULL,
+    rate_plan_id bigint,
+    requester_name character varying(255) NOT NULL,
+    requester_email character varying(255) NOT NULL,
+    requester_phone character varying(64),
+    organization_name character varying(255),
+    purpose character varying(1024),
+    start_at timestamp with time zone NOT NULL,
+    end_at timestamp with time zone NOT NULL,
+    status character varying(32) DEFAULT 'REQUESTED' NOT NULL,
+    quoted_amount numeric(21,2) DEFAULT 0 NOT NULL,
+    deposit_amount numeric(21,2) DEFAULT 0 NOT NULL,
+    currency character varying(3) DEFAULT 'USD' NOT NULL,
+    stripe_payment_intent_id character varying(255),
+    stripe_charge_id character varying(255),
+    admin_notes text,
+    user_profile_id bigint,
+    answers_json text,
+    deposit_due_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT facility_booking_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_facility_booking__status CHECK (status IN (
+        'REQUESTED', 'APPROVED', 'DENIED', 'DEPOSIT_PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED'
+    )),
+    CONSTRAINT fk_facility_booking__tenant_id FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_facility_booking__space FOREIGN KEY (facility_space_id) REFERENCES public.facility_space(id) ON DELETE CASCADE,
+    CONSTRAINT fk_facility_booking__rate_plan FOREIGN KEY (rate_plan_id) REFERENCES public.facility_rate_plan(id) ON DELETE SET NULL
+);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_facility_booking__user_profile') THEN
+        ALTER TABLE public.facility_booking
+            ADD CONSTRAINT fk_facility_booking__user_profile
+            FOREIGN KEY (user_profile_id) REFERENCES public.user_profile(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS idx_facility_booking_space_range
+    ON public.facility_booking (tenant_id, facility_space_id, start_at, end_at);
+CREATE INDEX IF NOT EXISTS idx_facility_booking_tenant_status
+    ON public.facility_booking (tenant_id, status);
+CREATE INDEX IF NOT EXISTS idx_facility_booking_stripe_pi
+    ON public.facility_booking (stripe_payment_intent_id)
+    WHERE stripe_payment_intent_id IS NOT NULL;
+COMMENT ON TABLE public.facility_booking IS 'Facility rental request/booking. Flow: REQUESTED → APPROVED/DENIED → DEPOSIT_PENDING → CONFIRMED.';
+DROP TRIGGER IF EXISTS trg_facility_booking_updated_at ON public.facility_booking;
+CREATE TRIGGER trg_facility_booking_updated_at
+    BEFORE UPDATE ON public.facility_booking
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+SELECT setval('public.facility_space_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM public.facility_space), 1), 1), true);
+SELECT setval('public.facility_rate_plan_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM public.facility_rate_plan), 1), 1), true);
+SELECT setval('public.facility_blackout_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM public.facility_blackout), 1), 1), true);
+SELECT setval('public.facility_booking_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM public.facility_booking), 1), 1), true);
+
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>
