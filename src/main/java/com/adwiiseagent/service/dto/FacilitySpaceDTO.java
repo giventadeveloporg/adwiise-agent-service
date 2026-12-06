@@ -38,6 +38,10 @@ public class FacilitySpaceDTO implements Serializable {
     private Long schoolFacilityId;
     private PaymentFlowMode paymentFlowMode;
     private Boolean manualPaymentEnabled;
+
+    @Size(max = 2048)
+    private String emailHeaderImageUrl;
+
     private ZonedDateTime createdAt;
     private ZonedDateTime updatedAt;
 
@@ -151,6 +155,14 @@ public class FacilitySpaceDTO implements Serializable {
 
     public void setManualPaymentEnabled(Boolean manualPaymentEnabled) {
         this.manualPaymentEnabled = manualPaymentEnabled;
+    }
+
+    public String getEmailHeaderImageUrl() {
+        return emailHeaderImageUrl;
+    }
+
+    public void setEmailHeaderImageUrl(String emailHeaderImageUrl) {
+        this.emailHeaderImageUrl = emailHeaderImageUrl;
     }
 
     public ZonedDateTime getCreatedAt() {

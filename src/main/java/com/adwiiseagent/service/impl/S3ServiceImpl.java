@@ -605,6 +605,30 @@ public class S3ServiceImpl implements S3Service {
     }
 
     @Override
+    public String generateFacilitySpaceEmailHeaderImagePath(String tenantId, Long facilitySpaceId, String originalFilename) {
+        String timestamp = String.valueOf(System.currentTimeMillis());
+        String uuid = UUID.randomUUID().toString().substring(0, 8);
+        String extension = getFileExtension(originalFilename);
+        if (extension == null || extension.isEmpty()) {
+            extension = ".png";
+        }
+        String profilePrefix = getActiveProfilePrefix();
+        String baseName = sanitizeFilename(getBaseFileName(originalFilename));
+        String spaceSegment = facilitySpaceId != null ? String.valueOf(facilitySpaceId) : "new";
+
+        return String.format(
+            "%s/media/tenantId/%s/facility-spaces/%s/email_header_image/%s_%s_%s%s",
+            profilePrefix,
+            tenantId,
+            spaceSegment,
+            baseName,
+            timestamp,
+            uuid,
+            extension
+        );
+    }
+
+    @Override
     public String generateTenantDefaultHeroImagePath(String tenantId, String originalFilename) {
         String timestamp = String.valueOf(System.currentTimeMillis());
         String uuid = UUID.randomUUID().toString().substring(0, 8);

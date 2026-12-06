@@ -70,6 +70,10 @@ public class FacilitySpace implements Serializable {
     @Column(name = "manual_payment_enabled")
     private Boolean manualPaymentEnabled = false;
 
+    @Size(max = 2048)
+    @Column(name = "email_header_image_url", length = 2048)
+    private String emailHeaderImageUrl;
+
     @Column(name = "created_at")
     private ZonedDateTime createdAt;
 
@@ -186,6 +190,14 @@ public class FacilitySpace implements Serializable {
 
     public void setManualPaymentEnabled(Boolean manualPaymentEnabled) {
         this.manualPaymentEnabled = manualPaymentEnabled;
+    }
+
+    public String getEmailHeaderImageUrl() {
+        return emailHeaderImageUrl;
+    }
+
+    public void setEmailHeaderImageUrl(String emailHeaderImageUrl) {
+        this.emailHeaderImageUrl = emailHeaderImageUrl;
     }
 
     public ZonedDateTime getCreatedAt() {

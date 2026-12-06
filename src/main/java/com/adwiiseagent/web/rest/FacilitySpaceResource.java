@@ -8,6 +8,7 @@ import com.adwiiseagent.service.criteria.FacilitySpaceCriteria;
 import com.adwiiseagent.service.dto.FacilityAvailabilityIntervalDTO;
 import com.adwiiseagent.service.dto.FacilitySpaceDTO;
 import com.adwiiseagent.service.facility.FacilityRentalWorkflowService;
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.net.URI;
@@ -22,8 +23,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import tech.jhipster.web.util.HeaderUtil;
 import tech.jhipster.web.util.PaginationUtil;
@@ -120,6 +123,25 @@ public class FacilitySpaceResource {
     @GetMapping("/{id}")
     public ResponseEntity<FacilitySpaceDTO> get(@PathVariable("id") Long id) {
         return ResponseUtil.wrapOrNotFound(service.findOne(id));
+    }
+
+    @PostMapping(value = "/{id}/upload/email-header-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<FacilitySpaceDTO> uploadEmailHeaderImage(@PathVariable("id") Long id, @RequestParam("file") MultipartFile file) {
+        LOG.debug("REST request to upload email header image for FacilitySpace : {}", id);
+        try {
+            FacilitySpaceDTO result = service.uploadEmailHeaderImage(id, file);
+            return ResponseEntity
+                .ok()
+                .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, result.getId().toString()))
+                .body(result);
+        } catch (EntityNotFoundException e) {
+            throw new BadRequestAlertException(e.getMessage(), ENTITY_NAME, "idnotfound");
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestAlertException(e.getMessage(), ENTITY_NAME, "invalidRequest");
+        } catch (Exception e) {
+            LOG.error("Failed to upload facility space email header image", e);
+            throw new BadRequestAlertException("Failed to upload email header image: " + e.getMessage(), ENTITY_NAME, "uploadFailed");
+        }
     }
 
     @GetMapping("/{id}/availability")

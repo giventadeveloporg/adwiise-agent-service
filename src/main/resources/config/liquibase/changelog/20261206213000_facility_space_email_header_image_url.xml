@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        facility_space.email_header_image_url for facility email branding.
+        Mirrors adwiise-agent-database-repo SQLS/migrations/20261206213000_facility_space_email_header_image_url.sql.
+    -->
+    <changeSet id="20261206213000-1" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="facility_space"/>
+            <not>
+                <columnExists tableName="facility_space" columnName="email_header_image_url"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.facility_space
+    ADD COLUMN email_header_image_url character varying(2048);
+        </sql>
+        <comment>Optional space-specific email/hero header image URL for facility emails</comment>
+    </changeSet>
+</databaseChangeLog>

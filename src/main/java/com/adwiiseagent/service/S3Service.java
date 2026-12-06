@@ -238,6 +238,12 @@ public interface S3Service {
     String generateTenantEmailHeaderImagePath(String tenantId, String originalFilename);
 
     /**
+     * Generate S3 path for facility space email header image.
+     * Path format: {profile}/media/tenantId/{tenantId}/facility-spaces/{spaceId}/email_header_image/{filename}_{timestamp}_{uuid}.{ext}
+     */
+    String generateFacilitySpaceEmailHeaderImagePath(String tenantId, Long facilitySpaceId, String originalFilename);
+
+    /**
      * Generate S3 path for tenant default homepage hero images.
      * Path format: {profile}/media/tenantId/{tenantId}/default_hero_image/{filename}_{timestamp}_{uuid}.{ext}
      *
