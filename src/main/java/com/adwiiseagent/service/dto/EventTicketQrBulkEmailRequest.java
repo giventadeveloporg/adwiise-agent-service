@@ -21,6 +21,10 @@ public class EventTicketQrBulkEmailRequest {
     @JsonProperty("emailHostUrlPrefix")
     private String emailHostUrlPrefix;
 
+    /** Optional EVENT_PROMOTION template for ticket email branding wrap. */
+    @JsonProperty("templateId")
+    private Long templateId;
+
     public EventTicketQrBulkEmailRequest() {}
 
     public Long getEventId() {
@@ -55,6 +59,14 @@ public class EventTicketQrBulkEmailRequest {
         this.emailHostUrlPrefix = emailHostUrlPrefix;
     }
 
+    public Long getTemplateId() {
+        return templateId;
+    }
+
+    public void setTemplateId(Long templateId) {
+        this.templateId = templateId;
+    }
+
     @Override
     public String toString() {
         return (
@@ -70,6 +82,8 @@ public class EventTicketQrBulkEmailRequest {
             ", emailHostUrlPrefix='" +
             emailHostUrlPrefix +
             '\'' +
+            ", templateId=" +
+            templateId +
             '}'
         );
     }

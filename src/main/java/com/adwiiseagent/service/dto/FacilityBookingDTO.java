@@ -263,6 +263,14 @@ public class FacilityBookingDTO implements Serializable {
         this.updatedAt = updatedAt;
     }
 
+    public String getManualPaymentMethodType() {
+        return manualPaymentMethodType;
+    }
+
+    public void setManualPaymentMethodType(String manualPaymentMethodType) {
+        this.manualPaymentMethodType = manualPaymentMethodType;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

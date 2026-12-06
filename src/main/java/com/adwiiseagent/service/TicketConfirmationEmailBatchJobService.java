@@ -12,4 +12,17 @@ public interface TicketConfirmationEmailBatchJobService {
      * @throws IllegalStateException when the batch job does not accept the send
      */
     void sendIfNotAlreadySent(String tenantId, Long eventId, Long ticketTransactionId, String recipientEmail, String emailHostUrlPrefix);
+
+    /**
+     * Same as {@link #sendIfNotAlreadySent(String, Long, Long, String, String)} with optional
+     * promotion template branding wrap ({@code templateId} may be null).
+     */
+    void sendIfNotAlreadySent(
+        String tenantId,
+        Long eventId,
+        Long ticketTransactionId,
+        String recipientEmail,
+        String emailHostUrlPrefix,
+        Long templateId
+    );
 }

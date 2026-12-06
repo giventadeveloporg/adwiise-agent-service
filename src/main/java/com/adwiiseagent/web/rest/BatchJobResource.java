@@ -428,6 +428,7 @@ public class BatchJobResource {
                 jobRequest.setTenantId(request.getTenantId());
                 jobRequest.setJobId(request.getJobId());
                 jobRequest.setEmailHostUrlPrefix(request.getEmailHostUrlPrefix());
+                jobRequest.setTemplateId(request.getTemplateId());
             }
             if (StringUtils.hasText(tenantIdHeader)) {
                 jobRequest.setTenantId(tenantIdHeader);

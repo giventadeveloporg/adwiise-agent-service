@@ -51,6 +51,18 @@ public class TicketConfirmationEmailBatchJobServiceImpl implements TicketConfirm
         String recipientEmail,
         String emailHostUrlPrefix
     ) {
+        sendIfNotAlreadySent(tenantId, eventId, ticketTransactionId, recipientEmail, emailHostUrlPrefix, null);
+    }
+
+    @Override
+    public void sendIfNotAlreadySent(
+        String tenantId,
+        Long eventId,
+        Long ticketTransactionId,
+        String recipientEmail,
+        String emailHostUrlPrefix,
+        Long templateId
+    ) {
         ZonedDateTime claimedAt = ticketConfirmationSendClaim.claim(ticketTransactionId);
         if (claimedAt == null) {
             log.info("Ticket confirmation for transaction {} was already sent. Skipping a second copy.", ticketTransactionId);
@@ -68,7 +80,8 @@ public class TicketConfirmationEmailBatchJobServiceImpl implements TicketConfirm
                 eventId,
                 ticketTransactionId,
                 recipientEmail,
-                emailHostUrlPrefix
+                emailHostUrlPrefix,
+                templateId
             );
             if (response == null || !Boolean.TRUE.equals(response.getSuccess())) {
                 String message = response == null ? "Ticket confirmation email job returned no response" : response.getMessage();
@@ -93,7 +106,8 @@ public class TicketConfirmationEmailBatchJobServiceImpl implements TicketConfirm
         Long eventId,
         Long ticketTransactionId,
         String recipientEmail,
-        String emailHostUrlPrefix
+        String emailHostUrlPrefix,
+        Long templateId
     ) {
         if (!Boolean.TRUE.equals(batchJobProperties.getEnabled())) {
             log.warn("Batch job service is disabled. Ticket confirmation email was not sent.");
@@ -109,14 +123,16 @@ public class TicketConfirmationEmailBatchJobServiceImpl implements TicketConfirm
         request.setTicketTransactionId(ticketTransactionId);
         request.setRecipientEmail(recipientEmail);
         request.setEmailHostUrlPrefix(emailHostUrlPrefix);
+        request.setTemplateId(templateId);
 
         try {
             log.info(
-                "Triggering ticket confirmation email job - tenantId: {}, eventId: {}, ticketTransactionId: {}, recipientEmail: {}",
+                "Triggering ticket confirmation email job - tenantId: {}, eventId: {}, ticketTransactionId: {}, recipientEmail: {}, templateId: {}",
                 tenantId,
                 eventId,
                 ticketTransactionId,
-                recipientEmail
+                recipientEmail,
+                templateId
             );
             return webClient
                 .post()

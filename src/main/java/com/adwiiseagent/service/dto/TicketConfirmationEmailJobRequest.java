@@ -22,6 +22,10 @@ public class TicketConfirmationEmailJobRequest {
     @JsonProperty("emailHostUrlPrefix")
     private String emailHostUrlPrefix;
 
+    /** Optional EVENT_PROMOTION template for branding wrap. */
+    @JsonProperty("templateId")
+    private Long templateId;
+
     public String getTenantId() {
         return tenantId;
     }
@@ -60,5 +64,13 @@ public class TicketConfirmationEmailJobRequest {
 
     public void setEmailHostUrlPrefix(String emailHostUrlPrefix) {
         this.emailHostUrlPrefix = emailHostUrlPrefix;
+    }
+
+    public Long getTemplateId() {
+        return templateId;
+    }
+
+    public void setTemplateId(Long templateId) {
+        this.templateId = templateId;
     }
 }
