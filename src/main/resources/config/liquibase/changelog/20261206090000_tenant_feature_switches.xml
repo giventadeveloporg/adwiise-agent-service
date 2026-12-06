@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Per-tenant feature switches set by platform super admins in the hub admin.
+        Replaces env vars NEXT_PUBLIC_FACILITY_RENTALS_ENABLED, HUB_FACILITY_RENTALS_TENANT_IDS and GUEST_CHECKOUT_ENABLED.
+        Same columns as adwiise-agent-database-repo SQLS/Current_Sqls/adwiise_agent_Latest_Schema.sql.
+    -->
+    <changeSet id="20261206090000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_settings"/>
+            <not>
+                <columnExists tableName="tenant_settings" columnName="facility_rentals_enabled"/>
+            </not>
+        </preConditions>
+        <sql><![CDATA[
+            ALTER TABLE public.tenant_settings
+                ADD COLUMN IF NOT EXISTS facility_rentals_enabled boolean DEFAULT false NOT NULL,
+                ADD COLUMN IF NOT EXISTS guest_checkout_enabled boolean DEFAULT true NOT NULL;
+
+            COMMENT ON COLUMN public.tenant_settings.facility_rentals_enabled IS 'Platform super admin switch: public Facility Rentals booking for this tenant ID (satellite /facilities page and menu link, and the hub page /t/<tenantId>/facilities). Off by default.';
+            COMMENT ON COLUMN public.tenant_settings.guest_checkout_enabled IS 'Platform super admin switch: visitors can buy event tickets by card without signing in. On by default; false requires sign-in for ticket checkout.';
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

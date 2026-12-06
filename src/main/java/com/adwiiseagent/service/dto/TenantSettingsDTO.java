@@ -368,6 +368,28 @@ public class TenantSettingsDTO implements Serializable {
 
     private ZonedDateTime suspendedAt;
 
+    /** Super admin switch: public Facility Rentals booking for this tenant ID. */
+    private Boolean facilityRentalsEnabled;
+
+    /** Super admin switch: guest (no sign-in) card checkout for event tickets. */
+    private Boolean guestCheckoutEnabled;
+
+    public Boolean getFacilityRentalsEnabled() {
+        return facilityRentalsEnabled;
+    }
+
+    public void setFacilityRentalsEnabled(Boolean facilityRentalsEnabled) {
+        this.facilityRentalsEnabled = facilityRentalsEnabled;
+    }
+
+    public Boolean getGuestCheckoutEnabled() {
+        return guestCheckoutEnabled;
+    }
+
+    public void setGuestCheckoutEnabled(Boolean guestCheckoutEnabled) {
+        this.guestCheckoutEnabled = guestCheckoutEnabled;
+    }
+
     public Boolean getWebsiteSuspended() {
         return websiteSuspended;
     }

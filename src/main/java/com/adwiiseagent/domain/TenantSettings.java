@@ -441,6 +441,16 @@ public class TenantSettings implements Serializable {
     @Column(name = "suspended_at")
     private ZonedDateTime suspendedAt;
 
+    /** Platform super admin switch: public Facility Rentals booking (satellite /facilities and hub /t/{tenantId}/facilities). */
+    @NotNull
+    @Column(name = "facility_rentals_enabled", nullable = false)
+    private Boolean facilityRentalsEnabled = Boolean.FALSE;
+
+    /** Platform super admin switch: visitors may buy event tickets by card without signing in. */
+    @NotNull
+    @Column(name = "guest_checkout_enabled", nullable = false)
+    private Boolean guestCheckoutEnabled = Boolean.TRUE;
+
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
     public Long getId() {
@@ -1806,6 +1816,22 @@ public class TenantSettings implements Serializable {
         this.suspensionReason = suspensionReason;
     }
 
+    public Boolean getFacilityRentalsEnabled() {
+        return this.facilityRentalsEnabled;
+    }
+
+    public void setFacilityRentalsEnabled(Boolean facilityRentalsEnabled) {
+        this.facilityRentalsEnabled = facilityRentalsEnabled;
+    }
+
+    public Boolean getGuestCheckoutEnabled() {
+        return this.guestCheckoutEnabled;
+    }
+
+    public void setGuestCheckoutEnabled(Boolean guestCheckoutEnabled) {
+        this.guestCheckoutEnabled = guestCheckoutEnabled;
+    }
+
     public ZonedDateTime getSuspendedAt() {
         return this.suspendedAt;
     }
@@ -1818,6 +1844,12 @@ public class TenantSettings implements Serializable {
     @PrePersist
     @PreUpdate
     void applySuspensionDefaults() {
+        if (this.facilityRentalsEnabled == null) {
+            this.facilityRentalsEnabled = Boolean.FALSE;
+        }
+        if (this.guestCheckoutEnabled == null) {
+            this.guestCheckoutEnabled = Boolean.TRUE;
+        }
         if (this.websiteSuspended == null) {
             this.websiteSuspended = Boolean.FALSE;
         }
