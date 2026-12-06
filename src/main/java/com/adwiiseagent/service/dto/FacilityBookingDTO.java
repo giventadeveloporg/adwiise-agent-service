@@ -72,6 +72,13 @@ public class FacilityBookingDTO implements Serializable {
     private ZonedDateTime createdAt;
     private ZonedDateTime updatedAt;
 
+    /**
+     * Transient: chosen offline method on public create (not a facility_booking column).
+     * Used so REQUESTED staff notification email can show Zelle/Venmo/etc.
+     */
+    @Size(max = 64)
+    private String manualPaymentMethodType;
+
     public Long getId() {
         return id;
     }

@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Facility space payment_flow_mode + facility_manual_payment_method/request.
+        Mirrors adwiise-agent-database-repo SQLS/migrations/20261206010000_facility_manual_payments.sql.
+    -->
+    <changeSet id="20261206010000-1" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="facility_space"/>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE public.facility_space
+    ADD COLUMN IF NOT EXISTS payment_flow_mode character varying(30) DEFAULT 'OFF' NOT NULL;
+ALTER TABLE public.facility_space
+    ADD COLUMN IF NOT EXISTS manual_payment_enabled boolean DEFAULT false NOT NULL;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'chk_facility_space__payment_flow_mode'
+    ) THEN
+        ALTER TABLE public.facility_space
+            ADD CONSTRAINT chk_facility_space__payment_flow_mode
+            CHECK (payment_flow_mode IN ('OFF', 'MANUAL_ONLY', 'STRIPE_ONLY', 'HYBRID'));
+    END IF;
+END $$;
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="20261206010000-2" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="facility_space"/>
+            <not>
+                <tableExists tableName="facility_manual_payment_method"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+CREATE SEQUENCE IF NOT EXISTS public.facility_manual_payment_method_id_seq
+    INCREMENT BY 1 NO MINVALUE NO MAXVALUE START WITH 1 CACHE 1;
+
+CREATE TABLE IF NOT EXISTS public.facility_manual_payment_method (
+    id bigint DEFAULT nextval('public.facility_manual_payment_method_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    facility_space_id bigint NOT NULL,
+    payment_method_type character varying(70) NOT NULL,
+    is_enabled boolean DEFAULT true NOT NULL,
+    display_order integer DEFAULT 0 NOT NULL,
+    payee_name character varying(255),
+    payment_handle character varying(255),
+    instructions character varying(1000),
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT facility_manual_payment_method_pkey PRIMARY KEY (id),
+    CONSTRAINT ux_facility_manual_payment_method__tenant_space_type
+        UNIQUE (tenant_id, facility_space_id, payment_method_type),
+    CONSTRAINT chk_facility_manual_payment_method__type CHECK (
+        payment_method_type IN ('ZELLE_MANUAL', 'VENMO_MANUAL', 'CASH_APP_MANUAL', 'CASH', 'CHECK', 'OTHER_MANUAL')
+    ),
+    CONSTRAINT fk_facility_manual_payment_method__tenant_id
+        FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_facility_manual_payment_method__space
+        FOREIGN KEY (facility_space_id) REFERENCES public.facility_space(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_facility_manual_payment_method__tenant_space
+    ON public.facility_manual_payment_method (tenant_id, facility_space_id);
+
+DROP TRIGGER IF EXISTS trg_facility_manual_payment_method_updated_at ON public.facility_manual_payment_method;
+CREATE TRIGGER trg_facility_manual_payment_method_updated_at
+    BEFORE UPDATE ON public.facility_manual_payment_method
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="20261206010000-3" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="facility_booking"/>
+            <not>
+                <tableExists tableName="facility_manual_payment_request"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+CREATE SEQUENCE IF NOT EXISTS public.facility_manual_payment_request_id_seq
+    INCREMENT BY 1 NO MINVALUE NO MAXVALUE START WITH 1 CACHE 1;
+
+CREATE TABLE IF NOT EXISTS public.facility_manual_payment_request (
+    id bigint DEFAULT nextval('public.facility_manual_payment_request_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    facility_space_id bigint NOT NULL,
+    facility_booking_id bigint,
+    requester_email character varying(255),
+    requester_first_name character varying(255),
+    requester_last_name character varying(255),
+    requester_phone character varying(100),
+    amount_due numeric(21,2) NOT NULL,
+    payment_method_type character varying(70) NOT NULL,
+    payment_handle character varying(255),
+    payment_instructions text,
+    buyer_notes character varying(1000),
+    status character varying(30) DEFAULT 'REQUESTED' NOT NULL,
+    proof_of_payment_file_key character varying(512),
+    proof_of_payment_file_url character varying(1024),
+    proof_of_payment_uploaded_at timestamp with time zone,
+    received_at timestamp with time zone,
+    received_by character varying(255),
+    void_reason text,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT facility_manual_payment_request_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_facility_manual_payment_request__status CHECK (
+        status IN ('REQUESTED', 'RECEIVED', 'VOIDED', 'CANCELLED')
+    ),
+    CONSTRAINT chk_facility_manual_payment_request__type CHECK (
+        payment_method_type IN ('ZELLE_MANUAL', 'VENMO_MANUAL', 'CASH_APP_MANUAL', 'CASH', 'CHECK', 'OTHER_MANUAL')
+    ),
+    CONSTRAINT fk_facility_manual_payment_request__tenant_id
+        FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_facility_manual_payment_request__space
+        FOREIGN KEY (facility_space_id) REFERENCES public.facility_space(id) ON DELETE CASCADE,
+    CONSTRAINT fk_facility_manual_payment_request__booking
+        FOREIGN KEY (facility_booking_id) REFERENCES public.facility_booking(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_facility_manual_payment_request__tenant_status
+    ON public.facility_manual_payment_request (tenant_id, status);
+CREATE INDEX IF NOT EXISTS idx_facility_manual_payment_request__booking
+    ON public.facility_manual_payment_request (facility_booking_id)
+    WHERE facility_booking_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_facility_manual_payment_request__space
+    ON public.facility_manual_payment_request (tenant_id, facility_space_id);
+
+DROP TRIGGER IF EXISTS trg_facility_manual_payment_request_updated_at ON public.facility_manual_payment_request;
+CREATE TRIGGER trg_facility_manual_payment_request_updated_at
+    BEFORE UPDATE ON public.facility_manual_payment_request
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+        ]]></sql>
+    </changeSet>
+
+</databaseChangeLog>

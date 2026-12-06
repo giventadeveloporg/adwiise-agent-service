@@ -1,6 +1,8 @@
 package com.adwiiseagent.service.facility;
 
+import com.adwiiseagent.domain.FacilitySpace;
 import com.adwiiseagent.properties.BatchJobProperties;
+import com.adwiiseagent.repository.FacilitySpaceRepository;
 import com.adwiiseagent.service.dto.FacilityBookingDTO;
 import java.time.Duration;
 import java.util.HashMap;
@@ -22,19 +24,26 @@ public class FacilityBookingNotificationSender {
 
     private final WebClient webClient;
     private final BatchJobProperties batchJobProperties;
+    private final FacilitySpaceRepository spaceRepository;
 
     public FacilityBookingNotificationSender(
         @Qualifier("batchJobsWebClient") WebClient batchJobsWebClient,
-        BatchJobProperties batchJobProperties
+        BatchJobProperties batchJobProperties,
+        FacilitySpaceRepository spaceRepository
     ) {
         this.webClient = batchJobsWebClient;
         this.batchJobProperties = batchJobProperties;
+        this.spaceRepository = spaceRepository;
     }
 
     public void send(FacilityBookingDTO booking, String eventType) {
         if (!Boolean.TRUE.equals(batchJobProperties.getEnabled())) {
             LOG.debug("Batch jobs disabled; no facility booking email for {}", booking.getId());
             return;
+        }
+        FacilitySpace space = null;
+        if (booking.getFacilitySpaceId() != null) {
+            space = spaceRepository.findById(booking.getFacilitySpaceId()).orElse(null);
         }
         Map<String, Object> body = new HashMap<>();
         body.put("tenantId", booking.getTenantId());
@@ -46,12 +55,20 @@ public class FacilityBookingNotificationSender {
         body.put("organizationName", booking.getOrganizationName());
         body.put("purpose", booking.getPurpose());
         body.put("facilitySpaceId", booking.getFacilitySpaceId());
+        body.put("spaceName", space != null ? space.getName() : null);
+        body.put(
+            "spaceAddressText",
+            space != null && space.getAddressText() != null && !space.getAddressText().isBlank() ? space.getAddressText().trim() : null
+        );
         body.put("status", booking.getStatus());
         body.put("quotedAmount", booking.getQuotedAmount());
         body.put("depositAmount", booking.getDepositAmount());
         body.put("currency", booking.getCurrency());
         body.put("startAt", booking.getStartAt() == null ? null : booking.getStartAt().toOffsetDateTime().toString());
         body.put("endAt", booking.getEndAt() == null ? null : booking.getEndAt().toOffsetDateTime().toString());
+        if (booking.getManualPaymentMethodType() != null && !booking.getManualPaymentMethodType().isBlank()) {
+            body.put("manualPaymentMethodType", booking.getManualPaymentMethodType().trim());
+        }
         webClient
             .post()
             .uri(ENDPOINT)

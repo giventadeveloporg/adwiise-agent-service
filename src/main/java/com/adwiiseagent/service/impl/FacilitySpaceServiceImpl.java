@@ -29,6 +29,12 @@ public class FacilitySpaceServiceImpl implements FacilitySpaceService {
         LOG.debug("Request to save FacilitySpace : {}", dto);
         FacilitySpace entity = mapper.toEntity(dto);
         if (entity.getId() != null) entity.setId(null);
+        if (entity.getPaymentFlowMode() == null) {
+            entity.setPaymentFlowMode(com.adwiiseagent.domain.enumeration.PaymentFlowMode.OFF);
+        }
+        if (entity.getManualPaymentEnabled() == null) {
+            entity.setManualPaymentEnabled(false);
+        }
         entity = repository.save(entity);
         return mapper.toDto(entity);
     }

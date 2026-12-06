@@ -4,6 +4,7 @@ import com.adwiiseagent.domain.FacilityBlackout;
 import com.adwiiseagent.domain.FacilityBooking;
 import com.adwiiseagent.domain.FacilityRatePlan;
 import com.adwiiseagent.domain.FacilitySpace;
+import com.adwiiseagent.domain.enumeration.PaymentFlowMode;
 import com.adwiiseagent.errors.BadRequestAlertException;
 import com.adwiiseagent.repository.FacilityBlackoutRepository;
 import com.adwiiseagent.repository.FacilityBookingRepository;
@@ -133,12 +134,17 @@ public class FacilityRentalWorkflowService {
         dto.setStatus("REQUESTED");
         dto.setId(null);
 
+        String manualMethod = dto.getManualPaymentMethodType();
         FacilityBooking entity = bookingMapper.toEntity(dto);
         entity.setId(null);
         entity.setCreatedAt(ZonedDateTime.now());
         entity.setUpdatedAt(ZonedDateTime.now());
         entity = bookingRepository.save(entity);
         FacilityBookingDTO saved = bookingMapper.toDto(entity);
+        // Re-apply transient method so REQUESTED staff email includes Zelle/Venmo choice
+        if (manualMethod != null && !manualMethod.isBlank()) {
+            saved.setManualPaymentMethodType(manualMethod.trim());
+        }
         notificationSender.send(saved, "REQUESTED");
         return saved;
     }
@@ -156,6 +162,8 @@ public class FacilityRentalWorkflowService {
         }
         BigDecimal deposit = booking.getDepositAmount() != null ? booking.getDepositAmount() : BigDecimal.ZERO;
         if (deposit.compareTo(BigDecimal.ZERO) > 0) {
+            // MANUAL_ONLY / HYBRID (manual) and STRIPE paths all wait in DEPOSIT_PENDING;
+            // Stripe intent is created separately via create-deposit-intent.
             booking.setStatus("DEPOSIT_PENDING");
             booking.setDepositDueAt(ZonedDateTime.now().plusDays(3));
         } else {
@@ -187,6 +195,17 @@ public class FacilityRentalWorkflowService {
             .orElseThrow(() -> new BadRequestAlertException("Booking not found", ENTITY, "idnotfound"));
         if (!"DEPOSIT_PENDING".equals(booking.getStatus()) && !"APPROVED".equals(booking.getStatus())) {
             throw new BadRequestAlertException("Deposit not required for status " + booking.getStatus(), ENTITY, "badstatus");
+        }
+        FacilitySpace space = spaceRepository
+            .findById(booking.getFacilitySpaceId())
+            .orElseThrow(() -> new BadRequestAlertException("Facility space not found", ENTITY, "spacenotfound"));
+        PaymentFlowMode mode = space.getPaymentFlowMode() != null ? space.getPaymentFlowMode() : PaymentFlowMode.OFF;
+        if (mode == PaymentFlowMode.OFF || mode == PaymentFlowMode.MANUAL_ONLY) {
+            throw new BadRequestAlertException(
+                "Stripe deposit is not available for this space (paymentFlowMode=" + mode + "). Use facility manual payments instead.",
+                ENTITY,
+                "stripeNotAllowed"
+            );
         }
         BigDecimal deposit = booking.getDepositAmount() != null ? booking.getDepositAmount() : BigDecimal.ZERO;
         if (deposit.compareTo(BigDecimal.ZERO) <= 0) {

@@ -1,5 +1,6 @@
 package com.adwiiseagent.service.dto;
 
+import com.adwiiseagent.domain.enumeration.PaymentFlowMode;
 import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.time.ZonedDateTime;
@@ -35,6 +36,8 @@ public class FacilitySpaceDTO implements Serializable {
     private Boolean isPublic;
     private Integer sortOrder;
     private Long schoolFacilityId;
+    private PaymentFlowMode paymentFlowMode;
+    private Boolean manualPaymentEnabled;
     private ZonedDateTime createdAt;
     private ZonedDateTime updatedAt;
 
@@ -132,6 +135,22 @@ public class FacilitySpaceDTO implements Serializable {
 
     public void setSchoolFacilityId(Long schoolFacilityId) {
         this.schoolFacilityId = schoolFacilityId;
+    }
+
+    public PaymentFlowMode getPaymentFlowMode() {
+        return paymentFlowMode;
+    }
+
+    public void setPaymentFlowMode(PaymentFlowMode paymentFlowMode) {
+        this.paymentFlowMode = paymentFlowMode;
+    }
+
+    public Boolean getManualPaymentEnabled() {
+        return manualPaymentEnabled;
+    }
+
+    public void setManualPaymentEnabled(Boolean manualPaymentEnabled) {
+        this.manualPaymentEnabled = manualPaymentEnabled;
     }
 
     public ZonedDateTime getCreatedAt() {
