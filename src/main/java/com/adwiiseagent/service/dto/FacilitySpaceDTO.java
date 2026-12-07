@@ -42,6 +42,13 @@ public class FacilitySpaceDTO implements Serializable {
     @Size(max = 2048)
     private String emailHeaderImageUrl;
 
+    @Size(max = 50)
+    private String contactPhone;
+
+    @Size(max = 255)
+    @Email
+    private String contactEmail;
+
     private ZonedDateTime createdAt;
     private ZonedDateTime updatedAt;
 
@@ -163,6 +170,22 @@ public class FacilitySpaceDTO implements Serializable {
 
     public void setEmailHeaderImageUrl(String emailHeaderImageUrl) {
         this.emailHeaderImageUrl = emailHeaderImageUrl;
+    }
+
+    public String getContactPhone() {
+        return contactPhone;
+    }
+
+    public void setContactPhone(String contactPhone) {
+        this.contactPhone = contactPhone;
+    }
+
+    public String getContactEmail() {
+        return contactEmail;
+    }
+
+    public void setContactEmail(String contactEmail) {
+        this.contactEmail = contactEmail;
     }
 
     public ZonedDateTime getCreatedAt() {

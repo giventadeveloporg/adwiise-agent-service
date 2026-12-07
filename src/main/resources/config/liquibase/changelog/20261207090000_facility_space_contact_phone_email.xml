@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        facility_space.contact_phone / contact_email.
+        Mirrors adwiise-agent-database-repo SQLS/migrations/20261207090000_facility_space_contact_phone_email.sql.
+    -->
+    <changeSet id="20261207090000-1" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="facility_space"/>
+            <not>
+                <columnExists tableName="facility_space" columnName="contact_phone"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.facility_space
+    ADD COLUMN contact_phone character varying(50);
+        </sql>
+        <comment>Optional contact phone for a facility space</comment>
+    </changeSet>
+
+    <changeSet id="20261207090000-2" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="facility_space"/>
+            <not>
+                <columnExists tableName="facility_space" columnName="contact_email"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.facility_space
+    ADD COLUMN contact_email character varying(255);
+        </sql>
+        <comment>Optional contact email for a facility space</comment>
+    </changeSet>
+</databaseChangeLog>

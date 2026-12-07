@@ -74,6 +74,14 @@ public class FacilitySpace implements Serializable {
     @Column(name = "email_header_image_url", length = 2048)
     private String emailHeaderImageUrl;
 
+    @Size(max = 50)
+    @Column(name = "contact_phone", length = 50)
+    private String contactPhone;
+
+    @Size(max = 255)
+    @Column(name = "contact_email", length = 255)
+    private String contactEmail;
+
     @Column(name = "created_at")
     private ZonedDateTime createdAt;
 
@@ -198,6 +206,22 @@ public class FacilitySpace implements Serializable {
 
     public void setEmailHeaderImageUrl(String emailHeaderImageUrl) {
         this.emailHeaderImageUrl = emailHeaderImageUrl;
+    }
+
+    public String getContactPhone() {
+        return contactPhone;
+    }
+
+    public void setContactPhone(String contactPhone) {
+        this.contactPhone = contactPhone;
+    }
+
+    public String getContactEmail() {
+        return contactEmail;
+    }
+
+    public void setContactEmail(String contactEmail) {
+        this.contactEmail = contactEmail;
     }
 
     public ZonedDateTime getCreatedAt() {
