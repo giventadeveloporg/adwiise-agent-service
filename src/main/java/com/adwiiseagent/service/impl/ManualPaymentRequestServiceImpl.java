@@ -190,7 +190,11 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
                 }
 
                 // Validate inventory (check remaining quantity)
-                int remaining = (ticketType.getRemainingQuantity() != null ? ticketType.getRemainingQuantity() : 0);
+                // An empty remaining count means it was never computed (or was wiped), not sold out.
+                int sold = ticketType.getSoldQuantity() != null ? ticketType.getSoldQuantity() : 0;
+                int remaining = ticketType.getRemainingQuantity() != null
+                    ? ticketType.getRemainingQuantity()
+                    : (ticketType.getAvailableQuantity() != null ? Math.max(0, ticketType.getAvailableQuantity() - sold) : 0);
                 if (item.getQuantity() > remaining) {
                     throw new BadRequestAlertException(
                         "Insufficient tickets available for type: " + ticketType.getName(),

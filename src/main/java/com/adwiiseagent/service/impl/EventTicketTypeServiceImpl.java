@@ -58,8 +58,37 @@ public class EventTicketTypeServiceImpl implements EventTicketTypeService {
     public EventTicketTypeDTO update(EventTicketTypeDTO eventTicketTypeDTO) {
         log.debug("Request to update EventTicketType : {}", eventTicketTypeDTO);
         EventTicketType eventTicketType = eventTicketTypeMapper.toEntity(eventTicketTypeDTO);
+        if (eventTicketTypeDTO.getId() != null) {
+            Optional<EventTicketType> existing = eventTicketTypeRepository.findById(eventTicketTypeDTO.getId());
+            if (existing.isPresent()) {
+                keepServerManagedFields(eventTicketType, existing.orElseThrow());
+            }
+        }
         eventTicketType = eventTicketTypeRepository.save(eventTicketType);
         return eventTicketTypeMapper.toDto(eventTicketType);
+    }
+
+    /**
+     * A full update (PUT) from an editor that does not send the sale counters must not wipe them:
+     * an empty sold/remaining count makes checkout treat the ticket type as sold out. Keep the stored
+     * sold count and recompute remaining from the (possibly new) available quantity.
+     */
+    private void keepServerManagedFields(EventTicketType updated, EventTicketType existing) {
+        if (updated.getSoldQuantity() == null) {
+            updated.setSoldQuantity(existing.getSoldQuantity() != null ? existing.getSoldQuantity() : 0);
+        }
+        if (updated.getRemainingQuantity() == null && updated.getAvailableQuantity() != null) {
+            updated.setRemainingQuantity(Math.max(0, updated.getAvailableQuantity() - updated.getSoldQuantity()));
+        }
+        if (updated.getRequiresApproval() == null) {
+            updated.setRequiresApproval(existing.getRequiresApproval());
+        }
+        if (updated.getSortOrder() == null) {
+            updated.setSortOrder(existing.getSortOrder());
+        }
+        if (updated.getCreatedAt() == null) {
+            updated.setCreatedAt(existing.getCreatedAt());
+        }
     }
 
     @Override
