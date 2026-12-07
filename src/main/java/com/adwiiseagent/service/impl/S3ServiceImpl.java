@@ -47,9 +47,7 @@ public class S3ServiceImpl implements S3Service {
             metadata.addUserMetadata("event-id", String.valueOf(eventId));
             metadata.addUserMetadata("original-filename", originalFilename);
 
-            PutObjectRequest putRequest = new PutObjectRequest(bucketName, uniqueFilename, file.getInputStream(), metadata);
-
-            amazonS3.putObject(putRequest);
+            storeObject(uniqueFilename, file, metadata);
 
             URL url = amazonS3.getUrl(bucketName, uniqueFilename);
             return url.toString();
@@ -83,9 +81,7 @@ public class S3ServiceImpl implements S3Service {
             metadata.addUserMetadata("image-type", imageType);
             metadata.addUserMetadata("original-filename", originalFilename);
 
-            PutObjectRequest putRequest = new PutObjectRequest(bucketName, uniqueFilename, file.getInputStream(), metadata);
-
-            amazonS3.putObject(putRequest);
+            storeObject(uniqueFilename, file, metadata);
 
             URL url = amazonS3.getUrl(bucketName, uniqueFilename);
             return url.toString();
@@ -317,8 +313,7 @@ public class S3ServiceImpl implements S3Service {
             metadata.setContentLength(file.getSize());
             metadata.addUserMetadata("original-filename", file.getOriginalFilename());
 
-            PutObjectRequest putRequest = new PutObjectRequest(bucketName, s3Path, file.getInputStream(), metadata);
-            amazonS3.putObject(putRequest);
+            storeObject(s3Path, file, metadata);
 
             URL url = amazonS3.getUrl(bucketName, s3Path);
             return url.toString();
@@ -860,6 +855,84 @@ public class S3ServiceImpl implements S3Service {
         } catch (Exception e) {
             log.error("Error uploading tenant official document thumbnail to S3", e);
             throw new RuntimeException("Failed to upload tenant official document thumbnail to S3", e);
+        }
+    }
+
+    /**
+     * Put the file at {@code key}. A file the browser already uploaded to a staging key is
+     * copied inside S3 instead of being streamed through this service (needed for large videos).
+     */
+    private void storeObject(String key, MultipartFile file, ObjectMetadata metadata) throws java.io.IOException {
+        if (file instanceof com.adwiiseagent.service.storage.S3StagedMultipartFile staged) {
+            // Fresh metadata without Content-Length: a copy request has no body.
+            ObjectMetadata copyMetadata = new ObjectMetadata();
+            if (metadata.getContentType() != null) {
+                copyMetadata.setContentType(metadata.getContentType());
+            }
+            copyMetadata.setUserMetadata(metadata.getUserMetadata());
+            CopyObjectRequest copyRequest = new CopyObjectRequest(staged.getBucketName(), staged.getKey(), bucketName, key)
+                .withNewObjectMetadata(copyMetadata);
+            amazonS3.copyObject(copyRequest);
+            return;
+        }
+        PutObjectRequest putRequest = new PutObjectRequest(bucketName, key, file.getInputStream(), metadata);
+        amazonS3.putObject(putRequest);
+    }
+
+    @Override
+    public String directUploadStagingPrefix(String tenantId) {
+        return String.format("%s/direct-upload-staging/tenantId/%s/", getActiveProfilePrefix(), tenantId);
+    }
+
+    @Override
+    public String[] generateDirectUploadPutUrl(String tenantId, String originalFilename, String contentType, int expirationMinutes) {
+        String extension = getFileExtension(originalFilename).toLowerCase().replaceAll("[^a-z0-9.]", "");
+        if (extension.length() > 10) {
+            extension = "";
+        }
+        String key = directUploadStagingPrefix(tenantId) + UUID.randomUUID() + extension;
+        Date expiration = new Date(System.currentTimeMillis() + expirationMinutes * 60_000L);
+        GeneratePresignedUrlRequest request = new GeneratePresignedUrlRequest(bucketName, key)
+            .withMethod(HttpMethod.PUT)
+            .withExpiration(expiration)
+            .withContentType(contentType);
+        URL url = amazonS3.generatePresignedUrl(request);
+        return new String[] { key, url.toString() };
+    }
+
+    @Override
+    public com.adwiiseagent.service.storage.S3StagedMultipartFile openStagedUpload(
+        String stagingKey,
+        String originalFilename,
+        String contentType
+    ) {
+        try {
+            ObjectMetadata metadata = amazonS3.getObjectMetadata(bucketName, stagingKey);
+            String type = metadata.getContentType() != null && !metadata.getContentType().isBlank()
+                ? metadata.getContentType()
+                : contentType;
+            return new com.adwiiseagent.service.storage.S3StagedMultipartFile(
+                amazonS3,
+                bucketName,
+                stagingKey,
+                originalFilename,
+                type,
+                metadata.getContentLength()
+            );
+        } catch (com.amazonaws.services.s3.model.AmazonS3Exception e) {
+            if (e.getStatusCode() == 404) {
+                return null;
+            }
+            throw e;
+        }
+    }
+
+    @Override
+    public void deleteObjectKeyQuietly(String key) {
+        try {
+            amazonS3.deleteObject(bucketName, key);
+        } catch (Exception e) {
+            log.warn("Could not delete staged upload {}: {}", key, e.getMessage());
         }
     }
 }
