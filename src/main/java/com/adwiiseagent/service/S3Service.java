@@ -332,4 +332,26 @@ public interface S3Service {
         Integer officialDocumentYear,
         String label
     );
+
+    // ---- Direct browser uploads (presigned PUT to a staging key, then server-side copy) ----
+
+    /**
+     * Staging key prefix for direct uploads of one tenant: {profile}/direct-upload-staging/tenantId/{tenantId}/
+     */
+    String directUploadStagingPrefix(String tenantId);
+
+    /**
+     * Create a presigned PUT URL for a new staging key under {@link #directUploadStagingPrefix(String)}.
+     *
+     * @return two-element array: [stagingKey, presignedPutUrl]
+     */
+    String[] generateDirectUploadPutUrl(String tenantId, String originalFilename, String contentType, int expirationMinutes);
+
+    /**
+     * Wrap a staged object as a MultipartFile. Returns null if the object does not exist.
+     */
+    com.adwiiseagent.service.storage.S3StagedMultipartFile openStagedUpload(String stagingKey, String originalFilename, String contentType);
+
+    /** Delete an object by key, ignoring failures (staging cleanup). */
+    void deleteObjectKeyQuietly(String key);
 }

@@ -9,13 +9,18 @@ import com.adwiiseagent.service.EventMediaQueryService;
 import com.adwiiseagent.service.EventMediaService;
 import com.adwiiseagent.service.EventProgramDirectorsService;
 import com.adwiiseagent.service.EventSponsorsService;
+import com.adwiiseagent.service.S3Service;
 import com.adwiiseagent.service.criteria.EventMediaCriteria;
 import com.adwiiseagent.service.dto.AidaDTO;
+import com.adwiiseagent.service.dto.DirectUploadCompleteRequestDTO;
+import com.adwiiseagent.service.dto.DirectUploadPresignRequestDTO;
+import com.adwiiseagent.service.dto.DirectUploadPresignResponseDTO;
 import com.adwiiseagent.service.dto.EventFeaturedPerformersDTO;
 import com.adwiiseagent.service.dto.EventMediaDTO;
 import com.adwiiseagent.service.dto.EventProgramDirectorsDTO;
 import com.adwiiseagent.service.dto.EventSponsorsDTO;
 import com.adwiiseagent.service.mapper.EventMediaMapper;
+import com.adwiiseagent.service.storage.S3StagedMultipartFile;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -68,6 +73,12 @@ public class EventMediaResource {
     private final EventProgramDirectorsService eventProgramDirectorsService;
     private final EventFeaturedPerformersService eventFeaturedPerformersService;
     private final EventSponsorsService eventSponsorsService;
+    private final S3Service s3Service;
+
+    /** Direct (browser to S3) upload limits. Videos can be larger than images and documents. */
+    static final long DIRECT_UPLOAD_MAX_VIDEO_BYTES = 400L * 1024 * 1024;
+    static final long DIRECT_UPLOAD_MAX_OTHER_BYTES = 200L * 1024 * 1024;
+    private static final int DIRECT_UPLOAD_URL_MINUTES = 60;
 
     public EventMediaResource(
         EventMediaService eventMediaService,
@@ -76,7 +87,8 @@ public class EventMediaResource {
         EventMediaMapper eventMediaMapper,
         EventProgramDirectorsService eventProgramDirectorsService,
         EventFeaturedPerformersService eventFeaturedPerformersService,
-        EventSponsorsService eventSponsorsService
+        EventSponsorsService eventSponsorsService,
+        S3Service s3Service
     ) {
         this.eventMediaService = eventMediaService;
         this.eventMediaRepository = eventMediaRepository;
@@ -85,6 +97,7 @@ public class EventMediaResource {
         this.eventProgramDirectorsService = eventProgramDirectorsService;
         this.eventFeaturedPerformersService = eventFeaturedPerformersService;
         this.eventSponsorsService = eventSponsorsService;
+        this.s3Service = s3Service;
     }
 
     @PostMapping("test")
@@ -1264,6 +1277,159 @@ public class EventMediaResource {
             .ok()
             .headers(HeaderUtil.createAlert(applicationName, "eventMedia.uploaded", String.valueOf(results.size())))
             .body(results);
+    }
+
+    private static long directUploadMaxBytes(String contentType) {
+        return contentType != null && contentType.toLowerCase().startsWith("video/")
+            ? DIRECT_UPLOAD_MAX_VIDEO_BYTES
+            : DIRECT_UPLOAD_MAX_OTHER_BYTES;
+    }
+
+    private static String directUploadLimitLabel(long maxBytes) {
+        return (maxBytes / (1024 * 1024)) + " MB";
+    }
+
+    /**
+     * POST /event-medias/direct-upload/presign : presigned S3 PUT URL for one file, so the
+     * browser can upload large media without going through the web app's request size cap.
+     * Follow with POST /event-medias/direct-upload/complete.
+     */
+    @PostMapping("/direct-upload/presign")
+    public ResponseEntity<DirectUploadPresignResponseDTO> presignDirectUpload(@RequestBody DirectUploadPresignRequestDTO request) {
+        if (request == null || request.getTenantId() == null || request.getTenantId().isBlank()) {
+            throw new BadRequestAlertException("Tenant ID is required", ENTITY_NAME, "tenantrequired");
+        }
+        if (request.getFileName() == null || request.getFileName().isBlank()) {
+            throw new BadRequestAlertException("File name is required", ENTITY_NAME, "filenamerequired");
+        }
+        String contentType = request.getContentType() != null && !request.getContentType().isBlank()
+            ? request.getContentType().trim()
+            : "application/octet-stream";
+        long maxBytes = directUploadMaxBytes(contentType);
+        if (request.getFileSize() == null || request.getFileSize() <= 0) {
+            throw new BadRequestAlertException("File is empty", ENTITY_NAME, "fileempty");
+        }
+        if (request.getFileSize() > maxBytes) {
+            throw new BadRequestAlertException(
+                request.getFileName() + " is larger than the " + directUploadLimitLabel(maxBytes) + " limit",
+                ENTITY_NAME,
+                "filetoolarge"
+            );
+        }
+        String[] target = s3Service.generateDirectUploadPutUrl(
+            request.getTenantId().trim(),
+            request.getFileName(),
+            contentType,
+            DIRECT_UPLOAD_URL_MINUTES
+        );
+        long expiresAt = System.currentTimeMillis() + DIRECT_UPLOAD_URL_MINUTES * 60_000L;
+        return ResponseEntity.ok(new DirectUploadPresignResponseDTO(target[1], target[0], contentType, maxBytes, expiresAt));
+    }
+
+    /**
+     * POST /event-medias/direct-upload/complete : create EventMedia rows for files the browser
+     * already uploaded with presigned URLs. Same behaviour as /upload-multiple; the staged
+     * objects are copied inside S3 to their normal paths and the staging copies are deleted.
+     */
+    @PostMapping("/direct-upload/complete")
+    public ResponseEntity<List<EventMediaDTO>> completeDirectUpload(
+        @RequestBody DirectUploadCompleteRequestDTO request,
+        Authentication authentication
+    ) {
+        if (request == null || request.getFiles() == null || request.getFiles().isEmpty()) {
+            throw new BadRequestAlertException("Files list cannot be empty", ENTITY_NAME, "filesempty");
+        }
+        if (request.getTenantId() == null || request.getTenantId().isBlank()) {
+            throw new BadRequestAlertException("Tenant ID is required", ENTITY_NAME, "tenantrequired");
+        }
+        String tenantId = request.getTenantId().trim();
+        String stagingPrefix = s3Service.directUploadStagingPrefix(tenantId);
+
+        List<MultipartFile> files = new ArrayList<>();
+        List<String> titles = new ArrayList<>();
+        List<String> descriptions = new ArrayList<>();
+        List<String> stagingKeys = new ArrayList<>();
+        try {
+            for (int i = 0; i < request.getFiles().size(); i++) {
+                DirectUploadCompleteRequestDTO.StagedFile staged = request.getFiles().get(i);
+                String key = staged.getStagingKey();
+                if (key == null || !key.startsWith(stagingPrefix) || key.contains("..")) {
+                    throw new BadRequestAlertException("Invalid upload reference for file " + (i + 1), ENTITY_NAME, "invalidstagingkey");
+                }
+                stagingKeys.add(key);
+                if (staged.getTitle() == null || staged.getTitle().trim().isEmpty()) {
+                    throw new BadRequestAlertException("Title for file " + (i + 1) + " cannot be empty", ENTITY_NAME, "titleempty");
+                }
+                S3StagedMultipartFile file = s3Service.openStagedUpload(key, staged.getFileName(), staged.getContentType());
+                if (file == null || file.isEmpty()) {
+                    throw new BadRequestAlertException(
+                        "File " + (i + 1) + " was not uploaded. Please try again.",
+                        ENTITY_NAME,
+                        "stagedfilemissing"
+                    );
+                }
+                long maxBytes = directUploadMaxBytes(file.getContentType());
+                if (file.getSize() > maxBytes) {
+                    throw new BadRequestAlertException(
+                        staged.getFileName() + " is larger than the " + directUploadLimitLabel(maxBytes) + " limit",
+                        ENTITY_NAME,
+                        "filetoolarge"
+                    );
+                }
+                files.add(file);
+                titles.add(staged.getTitle());
+                descriptions.add(staged.getDescription() != null ? staged.getDescription() : "");
+            }
+
+            Long userProfileId = request.getUpLoadedById() != null ? request.getUpLoadedById() : getCurrentUserProfileId(authentication);
+
+            LocalDate startDisplayingFromDateIn = null;
+            String startDate = request.getStartDisplayingFromDate();
+            if (startDate != null && !startDate.trim().isEmpty()) {
+                try {
+                    startDisplayingFromDateIn = LocalDate.parse(startDate.trim());
+                } catch (Exception e) {
+                    throw new BadRequestAlertException(
+                        "Invalid date format for startDisplayingFromDate. Expected format: YYYY-MM-DD",
+                        ENTITY_NAME,
+                        "invalidDateFormat"
+                    );
+                }
+            }
+
+            List<EventMediaDTO> results = eventMediaService.uploadMultipleFiles(
+                files,
+                request.getEventId(),
+                userProfileId,
+                titles,
+                descriptions,
+                tenantId,
+                Boolean.TRUE.equals(request.getIsPublic()),
+                request.getEventFlyer(),
+                request.getIsEventManagementOfficialDocument(),
+                request.getIsHeroImage(),
+                request.getIsActiveHeroImage(),
+                request.getIsTeamMemberProfileImage(),
+                request.getExecutiveTeamMemberID(),
+                Boolean.TRUE.equals(request.getIsHomePageHeroImage()),
+                Boolean.TRUE.equals(request.getIsFeaturedEventImage()),
+                Boolean.TRUE.equals(request.getIsLiveEventImage()),
+                startDisplayingFromDateIn,
+                request.getIsAgendaFlyer()
+            );
+
+            return ResponseEntity
+                .ok()
+                .headers(HeaderUtil.createAlert(applicationName, "eventMedia.uploaded", String.valueOf(results.size())))
+                .body(results);
+        } finally {
+            // Final copies live at their normal paths now (or the request failed); drop staging objects.
+            for (String key : stagingKeys) {
+                if (key.startsWith(stagingPrefix)) {
+                    s3Service.deleteObjectKeyQuietly(key);
+                }
+            }
+        }
     }
 
     /**
