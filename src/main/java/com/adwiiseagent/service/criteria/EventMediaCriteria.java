@@ -38,7 +38,7 @@ public class EventMediaCriteria implements Serializable, Criteria {
 
     private StringFilter contentType;
 
-    private IntegerFilter fileSize;
+    private LongFilter fileSize;
 
     private BooleanFilter isPublic;
 
@@ -279,18 +279,18 @@ public class EventMediaCriteria implements Serializable, Criteria {
         this.contentType = contentType;
     }
 
-    public IntegerFilter getFileSize() {
+    public LongFilter getFileSize() {
         return fileSize;
     }
 
-    public IntegerFilter fileSize() {
+    public LongFilter fileSize() {
         if (fileSize == null) {
-            fileSize = new IntegerFilter();
+            fileSize = new LongFilter();
         }
         return fileSize;
     }
 
-    public void setFileSize(IntegerFilter fileSize) {
+    public void setFileSize(LongFilter fileSize) {
         this.fileSize = fileSize;
     }
 

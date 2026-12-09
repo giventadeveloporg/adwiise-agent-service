@@ -82,6 +82,9 @@ public class FacilitySpace implements Serializable {
     @Column(name = "contact_email", length = 255)
     private String contactEmail;
 
+    @Column(name = "gallery_album_id")
+    private Long galleryAlbumId;
+
     @Column(name = "created_at")
     private ZonedDateTime createdAt;
 
@@ -222,6 +225,14 @@ public class FacilitySpace implements Serializable {
 
     public void setContactEmail(String contactEmail) {
         this.contactEmail = contactEmail;
+    }
+
+    public Long getGalleryAlbumId() {
+        return galleryAlbumId;
+    }
+
+    public void setGalleryAlbumId(Long galleryAlbumId) {
+        this.galleryAlbumId = galleryAlbumId;
     }
 
     public ZonedDateTime getCreatedAt() {

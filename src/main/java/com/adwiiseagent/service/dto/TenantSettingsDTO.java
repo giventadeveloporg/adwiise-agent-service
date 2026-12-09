@@ -106,6 +106,9 @@ public class TenantSettingsDTO implements Serializable {
     private String emailHeaderImageUrl;
 
     @Size(max = 2048)
+    private String facilityRentalsHeroImageUrl;
+
+    @Size(max = 2048)
     private String logoImageUrl;
 
     @Size(max = 7)
@@ -668,6 +671,14 @@ public class TenantSettingsDTO implements Serializable {
 
     public void setEmailHeaderImageUrl(String emailHeaderImageUrl) {
         this.emailHeaderImageUrl = emailHeaderImageUrl;
+    }
+
+    public String getFacilityRentalsHeroImageUrl() {
+        return facilityRentalsHeroImageUrl;
+    }
+
+    public void setFacilityRentalsHeroImageUrl(String facilityRentalsHeroImageUrl) {
+        this.facilityRentalsHeroImageUrl = facilityRentalsHeroImageUrl;
     }
 
     public String getLogoImageUrl() {
@@ -1390,6 +1401,7 @@ public class TenantSettingsDTO implements Serializable {
                 ", whatsappWebhookToken='" + getWhatsappWebhookToken() + "'" +
                 ", emailFooterHtmlUrl='" + getEmailFooterHtmlUrl() + "'" +
                 ", emailHeaderImageUrl='" + getEmailHeaderImageUrl() + "'" +
+                ", facilityRentalsHeroImageUrl='" + getFacilityRentalsHeroImageUrl() + "'" +
                 ", logoImageUrl='" + getLogoImageUrl() + "'" +
                 ", primaryColor='" + getPrimaryColor() + "'" +
                 ", secondaryColor='" + getSecondaryColor() + "'" +

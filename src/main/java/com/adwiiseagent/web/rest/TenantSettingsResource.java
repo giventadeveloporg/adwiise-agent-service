@@ -377,6 +377,53 @@ public class TenantSettingsResource {
     }
 
     /**
+     * {@code POST  /tenant-settings/upload/facility-rentals-hero-image} : Upload shared facility-rentals campus hero.
+     */
+    @PostMapping(value = "/upload/facility-rentals-hero-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<TenantSettingsDTO> uploadFacilityRentalsHeroImage(
+        @RequestParam("file") MultipartFile file,
+        @RequestParam(value = "tenantId", required = false) String tenantId,
+        Authentication authentication
+    ) throws URISyntaxException {
+        LOG.debug("REST request to upload facility rentals hero image");
+
+        String finalTenantId = tenantId;
+        if (finalTenantId == null || finalTenantId.isEmpty()) {
+            try {
+                finalTenantId = com.adwiiseagent.security.TenantContext.getCurrentTenant();
+                LOG.debug("Tenant ID from context: {}", finalTenantId);
+            } catch (Exception e) {
+                LOG.warn("Could not get tenant ID from context: {}", e.getMessage());
+            }
+        }
+
+        if (finalTenantId == null || finalTenantId.isEmpty()) {
+            throw new BadRequestAlertException("Tenant ID is required", ENTITY_NAME, "tenantIdRequired");
+        }
+
+        try {
+            TenantSettingsDTO result = tenantSettingsService.uploadFacilityRentalsHeroImage(finalTenantId, file);
+            return ResponseEntity
+                .ok()
+                .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, result.getId().toString()))
+                .body(result);
+        } catch (EntityNotFoundException e) {
+            LOG.error("Tenant settings not found: {}", e.getMessage());
+            throw new BadRequestAlertException(e.getMessage(), ENTITY_NAME, "tenantSettingsNotFound");
+        } catch (IllegalArgumentException e) {
+            LOG.error("Invalid request: {}", e.getMessage());
+            throw new BadRequestAlertException(e.getMessage(), ENTITY_NAME, "invalidRequest");
+        } catch (Exception e) {
+            LOG.error("Failed to upload facility rentals hero image", e);
+            throw new BadRequestAlertException(
+                "Failed to upload facility rentals hero image: " + e.getMessage(),
+                ENTITY_NAME,
+                "uploadFailed"
+            );
+        }
+    }
+
+    /**
      * {@code POST  /tenant-settings/upload/default-hero-image} : Upload a default homepage hero slide image.
      * Returns the S3 URL only; the admin UI appends it to {@code defaultHeroImageUrlsJson} on save.
      *

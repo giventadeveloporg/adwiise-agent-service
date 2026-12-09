@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        tenant_settings.facility_rentals_hero_image_url — common facility rentals hero.
+        Mirrors adwiise-agent-database-repo SQLS/migrations/20261208162100_tenant_settings_facility_rentals_hero_image_url.sql.
+    -->
+    <changeSet id="20261208162100-1" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_settings"/>
+            <not>
+                <columnExists tableName="tenant_settings" columnName="facility_rentals_hero_image_url"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.tenant_settings
+    ADD COLUMN facility_rentals_hero_image_url character varying(2048);
+        </sql>
+        <comment>Optional campus/facility hero image URL shared across facility rental spaces</comment>
+    </changeSet>
+</databaseChangeLog>

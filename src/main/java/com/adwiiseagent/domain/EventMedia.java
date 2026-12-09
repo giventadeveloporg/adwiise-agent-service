@@ -58,7 +58,7 @@ public class EventMedia implements Serializable {
     private String contentType;
 
     @Column(name = "file_size")
-    private Integer fileSize;
+    private Long fileSize;
 
     @Column(name = "is_public")
     private Boolean isPublic;
@@ -314,16 +314,16 @@ public class EventMedia implements Serializable {
         this.contentType = contentType;
     }
 
-    public Integer getFileSize() {
+    public Long getFileSize() {
         return this.fileSize;
     }
 
-    public EventMedia fileSize(Integer fileSize) {
+    public EventMedia fileSize(Long fileSize) {
         this.setFileSize(fileSize);
         return this;
     }
 
-    public void setFileSize(Integer fileSize) {
+    public void setFileSize(Long fileSize) {
         this.fileSize = fileSize;
     }
 

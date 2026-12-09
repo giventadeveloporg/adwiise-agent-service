@@ -208,5 +208,7 @@
     <include file="config/liquibase/changelog/20261206090000_tenant_feature_switches.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261206213000_facility_space_email_header_image_url.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261207090000_facility_space_contact_phone_email.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261208162100_tenant_settings_facility_rentals_hero_image_url.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261208210000_facility_space_album_and_amenities.xml" relativeToChangelogFile="false"/>
     <!-- jhipster-needle-liquibase-add-incremental-changelog - JHipster will add incremental liquibase changelogs here -->
 </databaseChangeLog>

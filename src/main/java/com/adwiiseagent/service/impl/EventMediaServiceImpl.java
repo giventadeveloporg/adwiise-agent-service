@@ -36,6 +36,7 @@ import com.adwiiseagent.service.dto.FocusGroupDTO;
 import com.adwiiseagent.service.dto.PromotionEmailTemplateDTO;
 import com.adwiiseagent.service.mapper.EventMediaMapper;
 import com.adwiiseagent.service.mapper.PromotionEmailTemplateMapper;
+import com.adwiiseagent.service.storage.MediaUploadLimits;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
@@ -511,7 +512,7 @@ public class EventMediaServiceImpl implements EventMediaService {
             eventMedia.setDescription(description != null ? description : "Custom poster for event-sponsor combination");
             eventMedia.setFileUrl(s3Url);
             eventMedia.setPreSignedUrl(s3Service.generatePresignedUrl(s3Url, 1));
-            eventMedia.setFileSize((int) file.getSize());
+            eventMedia.setFileSize(file.getSize());
             eventMedia.setEventMediaType(eventMediaType);
             eventMedia.setStorageType(storageType != null ? storageType : "S3");
             eventMedia.setIsPublic(isPublic);
@@ -577,7 +578,7 @@ public class EventMediaServiceImpl implements EventMediaService {
             eventMedia.setDescription(description != null ? description : "Custom poster for event-director combination");
             eventMedia.setFileUrl(s3Url);
             eventMedia.setPreSignedUrl(s3Service.generatePresignedUrl(s3Url, 1));
-            eventMedia.setFileSize((int) file.getSize());
+            eventMedia.setFileSize(file.getSize());
             eventMedia.setEventMediaType(eventMediaType);
             eventMedia.setStorageType(storageType != null ? storageType : "S3");
             eventMedia.setIsPublic(isPublic);
@@ -648,7 +649,7 @@ public class EventMediaServiceImpl implements EventMediaService {
             eventMedia.setDescription(description != null ? description : "Custom poster for event-performer combination");
             eventMedia.setFileUrl(s3Url);
             eventMedia.setPreSignedUrl(s3Service.generatePresignedUrl(s3Url, 1));
-            eventMedia.setFileSize((int) file.getSize());
+            eventMedia.setFileSize(file.getSize());
             eventMedia.setEventMediaType(eventMediaType);
             eventMedia.setStorageType(storageType != null ? storageType : "S3");
             eventMedia.setIsPublic(isPublic);
@@ -801,7 +802,7 @@ public class EventMediaServiceImpl implements EventMediaService {
             eventMedia.setStorageType("S3");
             eventMedia.setFileUrl(fileUrl);
             eventMedia.setPreSignedUrl(s3Service.generatePresignedUrl(fileUrl, 1));
-            eventMedia.setFileSize((int) file.getSize());
+            eventMedia.setFileSize(file.getSize());
             eventMedia.setIsPublic(isPublic);
             eventMedia.setCreatedAt(ZonedDateTime.now());
             eventMedia.setUpdatedAt(ZonedDateTime.now());
@@ -905,7 +906,7 @@ public class EventMediaServiceImpl implements EventMediaService {
             eventMedia.setStorageType("S3");
             eventMedia.setFileUrl(fileUrl);
             eventMedia.setPreSignedUrl(s3Service.generatePresignedUrl(fileUrl, 1));
-            eventMedia.setFileSize((int) file.getSize());
+            eventMedia.setFileSize(file.getSize());
             eventMedia.setIsPublic(isPublic);
             eventMedia.setCreatedAt(ZonedDateTime.now());
             eventMedia.setUpdatedAt(ZonedDateTime.now());
@@ -985,7 +986,7 @@ public class EventMediaServiceImpl implements EventMediaService {
             eventMedia.setStorageType("S3");
             eventMedia.setFileUrl(fileUrl);
             eventMedia.setPreSignedUrl(s3Service.generatePresignedUrl(fileUrl, 1));
-            eventMedia.setFileSize((int) file.getSize());
+            eventMedia.setFileSize(file.getSize());
             eventMedia.setIsPublic(isPublic);
             eventMedia.setCreatedAt(ZonedDateTime.now());
             eventMedia.setUpdatedAt(ZonedDateTime.now());
@@ -1030,7 +1031,7 @@ public class EventMediaServiceImpl implements EventMediaService {
             log.info("preSignedUrl value: " + s3Service.generatePresignedUrl(fileUrl, 1));
             eventMedia.setPreSignedUrl(s3Service.generatePresignedUrl(fileUrl, 1));
             // eventMedia.setFileDataContentType(file.getContentType());
-            eventMedia.setFileSize((int) file.getSize());
+            eventMedia.setFileSize(file.getSize());
             eventMedia.setIsPublic(isPublic);
             eventMedia.setCreatedAt(ZonedDateTime.now());
             eventMedia.setUpdatedAt(ZonedDateTime.now());
@@ -1157,7 +1158,7 @@ public class EventMediaServiceImpl implements EventMediaService {
             responseDTO.setFileUrl(fileUrl);
             responseDTO.setTenantId(tenantId);
             responseDTO.setEventMediaType(file.getContentType() != null ? file.getContentType() : "unknown");
-            responseDTO.setFileSize((int) file.getSize());
+            responseDTO.setFileSize(file.getSize());
             return responseDTO;
         }
 
@@ -1287,7 +1288,7 @@ public class EventMediaServiceImpl implements EventMediaService {
         eventMedia.setStorageType("S3");
         eventMedia.setFileUrl(s3Url);
         eventMedia.setPreSignedUrl(s3Service.generatePresignedUrl(s3Url, 1));
-        eventMedia.setFileSize((int) file.getSize());
+        eventMedia.setFileSize(file.getSize());
         if (file.getContentType() != null && !file.getContentType().isBlank()) {
             eventMedia.setContentType(file.getContentType());
         }
@@ -1391,7 +1392,7 @@ public class EventMediaServiceImpl implements EventMediaService {
             eventMedia.setStorageType("S3");
             eventMedia.setFileUrl(s3Url);
             eventMedia.setPreSignedUrl(s3Service.generatePresignedUrl(s3Url, 1));
-            eventMedia.setFileSize((int) file.getSize());
+            eventMedia.setFileSize(file.getSize());
             if (file.getContentType() != null && !file.getContentType().isBlank()) {
                 eventMedia.setContentType(file.getContentType());
             }
@@ -1709,11 +1710,7 @@ public class EventMediaServiceImpl implements EventMediaService {
 
         // Handle Integer fields that might come as Long from database
         if (raw[8] != null) {
-            if (raw[8] instanceof Long) {
-                dto.setFileSize(((Long) raw[8]).intValue());
-            } else {
-                dto.setFileSize((Integer) raw[8]);
-            }
+            dto.setFileSize(((Number) raw[8]).longValue());
         }
 
         dto.setIsPublic((Boolean) raw[9]);
@@ -2092,14 +2089,12 @@ public class EventMediaServiceImpl implements EventMediaService {
 
         // Validate file type (images only)
         String contentType = file.getContentType();
-        if (contentType == null || !contentType.startsWith("image/")) {
+        if (!MediaUploadLimits.isImage(file)) {
             throw new IllegalArgumentException("File must be an image");
         }
 
-        // Validate file size (max 10MB)
-        if (file.getSize() > 10 * 1024 * 1024) {
-            throw new IllegalArgumentException("File size must be less than 10MB");
-        }
+        // Validate file size (canonical image max, 240MB)
+        MediaUploadLimits.validateImageSize(file);
 
         // 3. Generate S3 path
         String s3Path = s3Service.generateEmailHeaderImagePath(tenantId, eventId, file.getOriginalFilename());
@@ -2180,10 +2175,10 @@ public class EventMediaServiceImpl implements EventMediaService {
             .orElseThrow(() -> new EntityNotFoundException("Promotion email template not found: " + promotionId));
 
         // Validate template belongs to event and tenant
-        if (!promotionTemplate.getEventId().equals(eventId)) {
+        if (!java.util.Objects.equals(promotionTemplate.getEventId(), eventId)) {
             throw new IllegalArgumentException("Promotion template does not belong to the specified event");
         }
-        if (!promotionTemplate.getTenantId().equals(tenantId)) {
+        if (!java.util.Objects.equals(promotionTemplate.getTenantId(), tenantId)) {
             throw new IllegalArgumentException("Promotion template does not belong to the specified tenant");
         }
 
@@ -2194,14 +2189,12 @@ public class EventMediaServiceImpl implements EventMediaService {
 
         // Validate file type (images only)
         String contentType = file.getContentType();
-        if (contentType == null || !contentType.startsWith("image/")) {
+        if (!MediaUploadLimits.isImage(file)) {
             throw new IllegalArgumentException("File must be an image");
         }
 
-        // Validate file size (max 10MB)
-        if (file.getSize() > 10 * 1024 * 1024) {
-            throw new IllegalArgumentException("File size must be less than 10MB");
-        }
+        // Validate file size (canonical image max, 240MB)
+        MediaUploadLimits.validateImageSize(file);
 
         // 4. Generate S3 path
         String s3Path = s3Service.generatePromotionalEmailHeaderImagePath(tenantId, eventId, promotionId, file.getOriginalFilename());
@@ -2297,10 +2290,10 @@ public class EventMediaServiceImpl implements EventMediaService {
             .orElseThrow(() -> new EntityNotFoundException("Promotion email template not found: " + promotionId));
 
         // Validate template belongs to event and tenant
-        if (!promotionTemplate.getEventId().equals(eventId)) {
+        if (!java.util.Objects.equals(promotionTemplate.getEventId(), eventId)) {
             throw new IllegalArgumentException("Promotion template does not belong to the specified event");
         }
-        if (!promotionTemplate.getTenantId().equals(tenantId)) {
+        if (!java.util.Objects.equals(promotionTemplate.getTenantId(), tenantId)) {
             throw new IllegalArgumentException("Promotion template does not belong to the specified tenant");
         }
 
@@ -2311,14 +2304,12 @@ public class EventMediaServiceImpl implements EventMediaService {
 
         // Validate file type (images only)
         String contentType = file.getContentType();
-        if (contentType == null || !contentType.startsWith("image/")) {
+        if (!MediaUploadLimits.isImage(file)) {
             throw new IllegalArgumentException("File must be an image");
         }
 
-        // Validate file size (max 10MB)
-        if (file.getSize() > 10 * 1024 * 1024) {
-            throw new IllegalArgumentException("File size must be less than 10MB");
-        }
+        // Validate file size (canonical image max, 240MB)
+        MediaUploadLimits.validateImageSize(file);
 
         // 4. Generate S3 path
         String s3Path = s3Service.generatePromotionalEmailFooterImagePath(tenantId, eventId, promotionId, file.getOriginalFilename());
@@ -2414,14 +2405,12 @@ public class EventMediaServiceImpl implements EventMediaService {
 
         // Validate file type (images only)
         String contentType = file.getContentType();
-        if (contentType == null || !contentType.startsWith("image/")) {
+        if (!MediaUploadLimits.isImage(file)) {
             throw new IllegalArgumentException("File must be an image");
         }
 
-        // Validate file size (max 10MB)
-        if (file.getSize() > 10 * 1024 * 1024) {
-            throw new IllegalArgumentException("File size must be less than 10MB");
-        }
+        // Validate file size (canonical image max, 240MB)
+        MediaUploadLimits.validateImageSize(file);
 
         // 3. Generate S3 path
         String s3Path = s3Service.generateFocusGroupCoverImagePath(tenantId, focusGroupId, file.getOriginalFilename());
@@ -2547,9 +2536,7 @@ public class EventMediaServiceImpl implements EventMediaService {
             throw new IllegalArgumentException("Invalid file type");
         }
 
-        if (file.getSize() > 10 * 1024 * 1024) {
-            throw new IllegalArgumentException("File too large");
-        }
+        MediaUploadLimits.validateImageSize(file);
     }
 
     /**

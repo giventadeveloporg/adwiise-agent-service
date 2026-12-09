@@ -20,6 +20,7 @@ import com.adwiiseagent.service.dto.EventMediaDTO;
 import com.adwiiseagent.service.dto.EventProgramDirectorsDTO;
 import com.adwiiseagent.service.dto.EventSponsorsDTO;
 import com.adwiiseagent.service.mapper.EventMediaMapper;
+import com.adwiiseagent.service.storage.MediaUploadLimits;
 import com.adwiiseagent.service.storage.S3StagedMultipartFile;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -75,9 +76,9 @@ public class EventMediaResource {
     private final EventSponsorsService eventSponsorsService;
     private final S3Service s3Service;
 
-    /** Direct (browser to S3) upload limits. Videos can be larger than images and documents. */
-    static final long DIRECT_UPLOAD_MAX_VIDEO_BYTES = 400L * 1024 * 1024;
-    static final long DIRECT_UPLOAD_MAX_OTHER_BYTES = 200L * 1024 * 1024;
+    /** Direct (browser to S3) upload limits: canonical values in {@link MediaUploadLimits} (2.5GB video, 240MB other). */
+    static final long DIRECT_UPLOAD_MAX_VIDEO_BYTES = MediaUploadLimits.VIDEO_MAX_BYTES;
+    static final long DIRECT_UPLOAD_MAX_OTHER_BYTES = MediaUploadLimits.OTHER_MAX_BYTES;
     private static final int DIRECT_UPLOAD_URL_MINUTES = 60;
 
     public EventMediaResource(
@@ -1280,13 +1281,11 @@ public class EventMediaResource {
     }
 
     private static long directUploadMaxBytes(String contentType) {
-        return contentType != null && contentType.toLowerCase().startsWith("video/")
-            ? DIRECT_UPLOAD_MAX_VIDEO_BYTES
-            : DIRECT_UPLOAD_MAX_OTHER_BYTES;
+        return MediaUploadLimits.maxBytesFor(contentType);
     }
 
     private static String directUploadLimitLabel(long maxBytes) {
-        return (maxBytes / (1024 * 1024)) + " MB";
+        return MediaUploadLimits.label(maxBytes);
     }
 
     /**

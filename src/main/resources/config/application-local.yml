@@ -171,8 +171,8 @@ spring:
   # File Storage Configuration (Local filesystem)
   servlet:
     multipart:
-      max-file-size: ${MAX_FILE_SIZE:200MB}
-      max-request-size: ${MAX_REQUEST_SIZE:250MB}
+      max-file-size: ${MAX_FILE_SIZE:250MB}
+      max-request-size: ${MAX_REQUEST_SIZE:260MB}
       enabled: true
       location: ${java.io.tmpdir}
 
@@ -180,7 +180,7 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
   undertow:
-    max-http-post-size: ${MAX_HTTP_POST_SIZE:250MB}
+    max-http-post-size: ${MAX_HTTP_POST_SIZE:260MB}
   servlet:
     context-path: ${SERVER_CONTEXT_PATH:/}
     session:

@@ -98,16 +98,25 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
 
         if (problem.getType() == null || problem.getType().equals(URI.create("about:blank"))) problem.setType(getMappedType(err));
 
-        // higher precedence to Custom/ResponseStatus types
+        // Prefer titles already set on the problem (e.g. BadRequestAlertException message).
+        // Do not overwrite a useful title with the generic HTTP reason phrase ("Bad Request").
         String title = extractTitle(err, problem.getStatus());
         String problemTitle = problem.getTitle();
-        if (problemTitle == null || !problemTitle.equals(title)) {
+        String customizedTitle = getCustomizedTitle(err);
+        if (problemTitle == null || problemTitle.isBlank()) {
             problem.setTitle(title);
+        } else if (customizedTitle != null && !problemTitle.equals(customizedTitle)) {
+            problem.setTitle(customizedTitle);
         }
 
         if (problem.getDetail() == null) {
-            // higher precedence to cause
-            problem.setDetail(getCustomizedErrorDetails(err));
+            // Prefer the explicit problem title when it carries the real reason (BadRequestAlertException).
+            if (err instanceof BadRequestAlertException && problemTitle != null && !problemTitle.isBlank()) {
+                problem.setDetail(problemTitle);
+            } else {
+                // higher precedence to cause
+                problem.setDetail(getCustomizedErrorDetails(err));
+            }
         }
 
         Map<String, Object> problemProperties = problem.getProperties();
@@ -222,7 +231,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
 
     private String getCustomizedErrorDetails(Throwable err) {
         if (isUploadSizeExceeded(err)) {
-            return "Uploaded file exceeds the maximum allowed size (200MB per file, 250MB per request).";
+            return "Uploaded file exceeds the maximum multipart size (250MB per file, 260MB per request). Files over 4MB must be staged to S3 first (images up to 240MB, videos up to 2.5GB).";
         }
         Collection<String> activeProfiles = Arrays.asList(env.getActiveProfiles());
         if (activeProfiles.contains(JHipsterConstants.SPRING_PROFILE_PRODUCTION)) {

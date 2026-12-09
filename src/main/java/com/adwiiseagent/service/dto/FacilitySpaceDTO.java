@@ -4,6 +4,8 @@ import com.adwiiseagent.domain.enumeration.PaymentFlowMode;
 import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 @SuppressWarnings("common-java:DuplicatedBlocks")
@@ -48,6 +50,11 @@ public class FacilitySpaceDTO implements Serializable {
     @Size(max = 255)
     @Email
     private String contactEmail;
+
+    private Long galleryAlbumId;
+
+    /** Selected amenity catalog codes (DTO-only; persisted via facility_space_amenity). */
+    private List<String> amenityCodes = new ArrayList<>();
 
     private ZonedDateTime createdAt;
     private ZonedDateTime updatedAt;
@@ -186,6 +193,22 @@ public class FacilitySpaceDTO implements Serializable {
 
     public void setContactEmail(String contactEmail) {
         this.contactEmail = contactEmail;
+    }
+
+    public Long getGalleryAlbumId() {
+        return galleryAlbumId;
+    }
+
+    public void setGalleryAlbumId(Long galleryAlbumId) {
+        this.galleryAlbumId = galleryAlbumId;
+    }
+
+    public List<String> getAmenityCodes() {
+        return amenityCodes;
+    }
+
+    public void setAmenityCodes(List<String> amenityCodes) {
+        this.amenityCodes = amenityCodes != null ? amenityCodes : new ArrayList<>();
     }
 
     public ZonedDateTime getCreatedAt() {

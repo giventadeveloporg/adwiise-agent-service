@@ -135,6 +135,10 @@ public class TenantSettings implements Serializable {
     private String emailHeaderImageUrl;
 
     @Size(max = 2048)
+    @Column(name = "facility_rentals_hero_image_url", length = 2048)
+    private String facilityRentalsHeroImageUrl;
+
+    @Size(max = 2048)
     @Column(name = "logo_image_url", length = 2048)
     private String logoImageUrl;
 
@@ -1376,6 +1380,19 @@ public class TenantSettings implements Serializable {
         this.emailHeaderImageUrl = emailHeaderImageUrl;
     }
 
+    public String getFacilityRentalsHeroImageUrl() {
+        return this.facilityRentalsHeroImageUrl;
+    }
+
+    public TenantSettings facilityRentalsHeroImageUrl(String facilityRentalsHeroImageUrl) {
+        this.setFacilityRentalsHeroImageUrl(facilityRentalsHeroImageUrl);
+        return this;
+    }
+
+    public void setFacilityRentalsHeroImageUrl(String facilityRentalsHeroImageUrl) {
+        this.facilityRentalsHeroImageUrl = facilityRentalsHeroImageUrl;
+    }
+
     public String getLogoImageUrl() {
         return this.logoImageUrl;
     }
@@ -1919,6 +1936,7 @@ public class TenantSettings implements Serializable {
                 ", whatsappWebhookToken='" + getWhatsappWebhookToken() + "'" +
                 ", emailFooterHtmlUrl='" + getEmailFooterHtmlUrl() + "'" +
                 ", emailHeaderImageUrl='" + getEmailHeaderImageUrl() + "'" +
+                ", facilityRentalsHeroImageUrl='" + getFacilityRentalsHeroImageUrl() + "'" +
                 ", logoImageUrl='" + getLogoImageUrl() + "'" +
                 ", primaryColor='" + getPrimaryColor() + "'" +
                 ", secondaryColor='" + getSecondaryColor() + "'" +

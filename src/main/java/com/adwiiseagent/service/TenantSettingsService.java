@@ -75,6 +75,15 @@ public interface TenantSettingsService {
     TenantSettingsDTO uploadEmailHeaderImage(String tenantId, MultipartFile file);
 
     /**
+     * Upload the shared facility-rentals campus/hero image for the tenant (all spaces).
+     *
+     * @param tenantId the tenant ID
+     * @param file the image file to upload
+     * @return the updated tenant settings DTO
+     */
+    TenantSettingsDTO uploadFacilityRentalsHeroImage(String tenantId, MultipartFile file);
+
+    /**
      * Upload a default homepage hero image to S3 for the tenant.
      * Does not update {@code defaultHeroImageUrlsJson}; the admin UI appends the returned URL on save.
      *

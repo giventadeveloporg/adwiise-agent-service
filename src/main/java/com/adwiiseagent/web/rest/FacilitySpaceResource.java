@@ -135,9 +135,15 @@ public class FacilitySpaceResource {
                 .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, result.getId().toString()))
                 .body(result);
         } catch (EntityNotFoundException e) {
+            LOG.error("Facility space not found for email header upload: {}", e.getMessage());
             throw new BadRequestAlertException(e.getMessage(), ENTITY_NAME, "idnotfound");
         } catch (IllegalArgumentException e) {
-            throw new BadRequestAlertException(e.getMessage(), ENTITY_NAME, "invalidRequest");
+            LOG.error("Invalid facility space email header upload: {}", e.getMessage());
+            throw new BadRequestAlertException(
+                e.getMessage() != null ? e.getMessage() : "Invalid email header image upload",
+                ENTITY_NAME,
+                "invalidRequest"
+            );
         } catch (Exception e) {
             LOG.error("Failed to upload facility space email header image", e);
             throw new BadRequestAlertException("Failed to upload email header image: " + e.getMessage(), ENTITY_NAME, "uploadFailed");

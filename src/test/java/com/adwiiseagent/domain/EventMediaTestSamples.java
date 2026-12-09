@@ -21,7 +21,7 @@ public class EventMediaTestSamples {
             .storageType("storageType1")
             .fileUrl("fileUrl1")
             //            .fileDataContentType("fileDataContentType1")
-            .fileSize(1)
+            .fileSize(1L)
             .preSignedUrl("preSignedUrl1");
     }
 
@@ -35,7 +35,7 @@ public class EventMediaTestSamples {
             .storageType("storageType2")
             .fileUrl("fileUrl2")
             //            .fileDataContentType("fileDataContentType2")
-            .fileSize(2)
+            .fileSize(2L)
             .preSignedUrl("preSignedUrl2");
     }
 
@@ -49,7 +49,7 @@ public class EventMediaTestSamples {
             .storageType(UUID.randomUUID().toString())
             .fileUrl(UUID.randomUUID().toString())
             //            .fileDataContentType(UUID.randomUUID().toString())
-            .fileSize(intCount.incrementAndGet())
+            .fileSize(longCount.incrementAndGet())
             .preSignedUrl(UUID.randomUUID().toString());
     }
 }

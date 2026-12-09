@@ -10,6 +10,7 @@ import com.adwiiseagent.service.TenantSettingsService;
 import com.adwiiseagent.service.cache.TenantSettingsCacheInvalidation;
 import com.adwiiseagent.service.dto.TenantSettingsDTO;
 import com.adwiiseagent.service.mapper.TenantSettingsMapper;
+import com.adwiiseagent.service.storage.MediaUploadLimits;
 import com.adwiiseagent.service.validation.TenantSettingsAdsenseFieldsValidator;
 import com.adwiiseagent.service.validation.TenantSettingsHeroFieldsValidator;
 import com.adwiiseagent.service.whatsapp.TenantWhatsAppCredentials;
@@ -189,7 +190,7 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
             throw new IllegalArgumentException("File must be an HTML file");
         }
 
-        // Validate file size (max 1MB for HTML)
+        // Validate file size (canonical image max, 240MB)
         if (file.getSize() > 1024 * 1024) {
             throw new IllegalArgumentException("File size must be less than 1MB");
         }
@@ -246,14 +247,12 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
 
         // Validate file type (images only)
         String contentType = file.getContentType();
-        if (contentType == null || !contentType.startsWith("image/")) {
+        if (!MediaUploadLimits.isImage(file)) {
             throw new IllegalArgumentException("File must be an image");
         }
 
-        // Validate file size (max 5MB for logo)
-        if (file.getSize() > 5 * 1024 * 1024) {
-            throw new IllegalArgumentException("File size must be less than 5MB");
-        }
+        // Validate file size (canonical image max, 240MB)
+        MediaUploadLimits.validateImageSize(file);
 
         // 3. Generate S3 path
         String s3Path = s3Service.generateTenantLogoImagePath(tenantId, file.getOriginalFilename());
@@ -307,7 +306,7 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
 
         // Validate file type (images only: PNG, JPG, JPEG, GIF, WEBP)
         String contentType = file.getContentType();
-        if (contentType == null || !contentType.startsWith("image/")) {
+        if (!MediaUploadLimits.isImage(file)) {
             throw new IllegalArgumentException("File must be an image");
         }
 
@@ -326,10 +325,8 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
             }
         }
 
-        // Validate file size (max 5MB for email header image)
-        if (file.getSize() > 5 * 1024 * 1024) {
-            throw new IllegalArgumentException("File size must be less than 5MB");
-        }
+        // Validate file size (canonical image max, 240MB)
+        MediaUploadLimits.validateImageSize(file);
 
         // 3. Generate S3 path
         String s3Path = s3Service.generateTenantEmailHeaderImagePath(tenantId, file.getOriginalFilename());
@@ -368,10 +365,10 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
     }
 
     @Override
-    public String uploadDefaultHeroImage(String tenantId, MultipartFile file) {
-        LOG.debug("Request to upload default hero image for tenant: {}", tenantId);
+    public TenantSettingsDTO uploadFacilityRentalsHeroImage(String tenantId, MultipartFile file) {
+        LOG.debug("Request to upload facility rentals hero image for tenant: {}", tenantId);
 
-        tenantSettingsRepository
+        TenantSettings tenantSettings = tenantSettingsRepository
             .findByTenantId(tenantId)
             .orElseThrow(() -> new EntityNotFoundException("Tenant settings not found for tenant: " + tenantId));
 
@@ -380,7 +377,7 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
         }
 
         String contentType = file.getContentType();
-        if (contentType == null || !contentType.startsWith("image/")) {
+        if (!MediaUploadLimits.isImage(file)) {
             throw new IllegalArgumentException("File must be an image");
         }
 
@@ -398,10 +395,78 @@ public class TenantSettingsServiceImpl implements TenantSettingsService {
             }
         }
 
-        // Align with frontend MAX_FILE_BYTES (10 MB) in TenantDefaultHeroManager
-        if (file.getSize() > 10 * 1024 * 1024) {
-            throw new IllegalArgumentException("File size must be less than 10MB");
+        // Canonical image max (240MB), shared with every admin image uploader
+        MediaUploadLimits.validateImageSize(file);
+
+        String s3Path = s3Service.generateFacilityRentalsHeroImagePath(tenantId, file.getOriginalFilename());
+        String s3Url = s3Service.uploadFile(s3Path, file);
+        LOG.debug("Uploaded facility rentals hero image to S3: {}", s3Url);
+
+        try {
+            TenantSettingsDTO settingsDTO = tenantSettingsMapper.toDto(tenantSettings);
+            settingsDTO.setFacilityRentalsHeroImageUrl(s3Url);
+            settingsDTO.setUpdatedAt(ZonedDateTime.now());
+            return partialUpdate(settingsDTO)
+                .orElseThrow(() -> new RuntimeException("Failed to update tenant settings with facility rentals hero image URL"));
+        } catch (Exception e) {
+            LOG.error(
+                "Failed to update TenantSettingsDTO with facility rentals hero image URL for tenant {}: {}",
+                tenantId,
+                e.getMessage(),
+                e
+            );
+            try {
+                tenantSettings.setFacilityRentalsHeroImageUrl(s3Url);
+                tenantSettings.setUpdatedAt(ZonedDateTime.now());
+                TenantSettings saved = tenantSettingsRepository.save(tenantSettings);
+                tenantSettingsCacheInvalidation.evictForTenantSettingsId(saved.getId());
+                LOG.warn("Updated tenant settings {} with facility rentals hero via direct entity update (fallback)", tenantId);
+                return tenantSettingsMapper.toDto(saved);
+            } catch (Exception fallbackException) {
+                LOG.error(
+                    "Failed to update TenantSettings with facility rentals hero via fallback for tenant {}: {}",
+                    tenantId,
+                    fallbackException.getMessage(),
+                    fallbackException
+                );
+                throw new RuntimeException("Failed to update tenant settings with facility rentals hero image URL", fallbackException);
+            }
         }
+    }
+
+    @Override
+    public String uploadDefaultHeroImage(String tenantId, MultipartFile file) {
+        LOG.debug("Request to upload default hero image for tenant: {}", tenantId);
+
+        tenantSettingsRepository
+            .findByTenantId(tenantId)
+            .orElseThrow(() -> new EntityNotFoundException("Tenant settings not found for tenant: " + tenantId));
+
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("File is required");
+        }
+
+        String contentType = file.getContentType();
+        if (!MediaUploadLimits.isImage(file)) {
+            throw new IllegalArgumentException("File must be an image");
+        }
+
+        String filename = file.getOriginalFilename();
+        if (filename != null) {
+            String lowerFilename = filename.toLowerCase();
+            boolean isValidImageType =
+                lowerFilename.endsWith(".png") ||
+                lowerFilename.endsWith(".jpg") ||
+                lowerFilename.endsWith(".jpeg") ||
+                lowerFilename.endsWith(".gif") ||
+                lowerFilename.endsWith(".webp");
+            if (!isValidImageType) {
+                throw new IllegalArgumentException("File must be an image (PNG, JPG, JPEG, GIF, or WEBP)");
+            }
+        }
+
+        // Canonical image max (240MB), shared with every admin image uploader
+        MediaUploadLimits.validateImageSize(file);
 
         String s3Path = s3Service.generateTenantDefaultHeroImagePath(tenantId, file.getOriginalFilename());
         String s3Url = s3Service.uploadFile(s3Path, file);

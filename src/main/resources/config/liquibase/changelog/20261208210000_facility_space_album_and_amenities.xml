@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        facility_space.gallery_album_id + facility_amenity_catalog + facility_space_amenity.
+        Mirrors adwiise-agent-database-repo SQLS/migrations/20261208210000_facility_space_album_and_amenities.sql.
+    -->
+    <changeSet id="20261208210000-1" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="facility_space"/>
+            <not>
+                <columnExists tableName="facility_space" columnName="gallery_album_id"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.facility_space
+    ADD COLUMN gallery_album_id bigint;
+        </sql>
+        <comment>Optional gallery album for space walkthrough photos</comment>
+    </changeSet>
+
+    <changeSet id="20261208210000-2" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="facility_space"/>
+            <tableExists tableName="gallery_album"/>
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM pg_constraint WHERE conname = 'fk_facility_space__gallery_album_id'
+            </sqlCheck>
+        </preConditions>
+        <sql>
+ALTER TABLE public.facility_space
+    ADD CONSTRAINT fk_facility_space__gallery_album_id
+    FOREIGN KEY (gallery_album_id) REFERENCES public.gallery_album(id) ON DELETE SET NULL;
+        </sql>
+    </changeSet>
+
+    <changeSet id="20261208210000-3" author="system">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <sequenceExists sequenceName="facility_amenity_catalog_id_seq"/>
+            </not>
+        </preConditions>
+        <sql>
+CREATE SEQUENCE public.facility_amenity_catalog_id_seq
+    INCREMENT BY 1 NO MINVALUE NO MAXVALUE START WITH 1 CACHE 1;
+        </sql>
+    </changeSet>
+
+    <changeSet id="20261208210000-4" author="system">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="facility_amenity_catalog"/>
+            </not>
+        </preConditions>
+        <sql>
+CREATE TABLE public.facility_amenity_catalog (
+    id bigint DEFAULT nextval('public.facility_amenity_catalog_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255),
+    code character varying(64) NOT NULL,
+    label character varying(255) NOT NULL,
+    hint character varying(255),
+    sort_order integer DEFAULT 0 NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT facility_amenity_catalog_pkey PRIMARY KEY (id),
+    CONSTRAINT fk_facility_amenity_catalog__tenant_id
+        FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX ux_facility_amenity_catalog__global_code ON public.facility_amenity_catalog (code) WHERE tenant_id IS NULL;
+CREATE UNIQUE INDEX ux_facility_amenity_catalog__tenant_code ON public.facility_amenity_catalog (tenant_id, code) WHERE tenant_id IS NOT NULL;
+CREATE INDEX idx_facility_amenity_catalog_tenant_active ON public.facility_amenity_catalog (tenant_id, is_active, sort_order);
+        </sql>
+    </changeSet>
+
+    <changeSet id="20261208210000-5" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="facility_amenity_catalog"/>
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM public.facility_amenity_catalog WHERE id = 1</sqlCheck>
+        </preConditions>
+        <sql>
+INSERT INTO public.facility_amenity_catalog (id, tenant_id, code, label, hint, sort_order, is_active) VALUES
+    (1, NULL, 'FOOTBALL_FIELD', 'Football field', 'American football / outdoor field', 10, true),
+    (2, NULL, 'SOCCER_FIELD', 'Soccer field', 'Soccer / football pitch', 20, true),
+    (3, NULL, 'BASKETBALL_COURT', 'Basketball court', 'Indoor or outdoor basketball', 30, true),
+    (4, NULL, 'DINING_AREA', 'Dining area', 'Casual dining / cafeteria space', 40, true),
+    (5, NULL, 'DINING_HALL', 'Dining hall', 'Large dining hall', 50, true),
+    (6, NULL, 'BANQUET_HALL', 'Banquet hall', 'Reception / banquet seating', 60, true),
+    (7, NULL, 'PERFORMANCE_STAGE', 'Performance stage', 'Stage for performances or presentations', 70, true),
+    (8, NULL, 'CLASSROOM', 'Classroom', 'Classroom or meeting room', 80, true),
+    (9, NULL, 'PARKING', 'Parking', 'On-site parking available', 90, true),
+    (10, NULL, 'KITCHEN', 'Kitchen', 'Kitchen / food prep area', 100, true),
+    (11, NULL, 'WIFI', 'Wi-Fi', 'Wireless internet available', 110, true);
+SELECT setval(
+    'public.facility_amenity_catalog_id_seq',
+    GREATEST(COALESCE((SELECT MAX(id) FROM public.facility_amenity_catalog), 1), 1),
+    true
+);
+        </sql>
+    </changeSet>
+
+    <changeSet id="20261208210000-6" author="system">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <sequenceExists sequenceName="facility_space_amenity_id_seq"/>
+            </not>
+        </preConditions>
+        <sql>
+CREATE SEQUENCE public.facility_space_amenity_id_seq
+    INCREMENT BY 1 NO MINVALUE NO MAXVALUE START WITH 1 CACHE 1;
+        </sql>
+    </changeSet>
+
+    <changeSet id="20261208210000-7" author="system">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="facility_space_amenity"/>
+            </not>
+        </preConditions>
+        <sql>
+CREATE TABLE public.facility_space_amenity (
+    id bigint DEFAULT nextval('public.facility_space_amenity_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    facility_space_id bigint NOT NULL,
+    amenity_catalog_id bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT facility_space_amenity_pkey PRIMARY KEY (id),
+    CONSTRAINT ux_facility_space_amenity__space_amenity UNIQUE (facility_space_id, amenity_catalog_id),
+    CONSTRAINT fk_facility_space_amenity__tenant_id
+        FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_facility_space_amenity__space
+        FOREIGN KEY (facility_space_id) REFERENCES public.facility_space(id) ON DELETE CASCADE,
+    CONSTRAINT fk_facility_space_amenity__catalog
+        FOREIGN KEY (amenity_catalog_id) REFERENCES public.facility_amenity_catalog(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_facility_space_amenity_space ON public.facility_space_amenity (facility_space_id);
+CREATE INDEX idx_facility_space_amenity_tenant ON public.facility_space_amenity (tenant_id, facility_space_id);
+        </sql>
+    </changeSet>
+</databaseChangeLog>

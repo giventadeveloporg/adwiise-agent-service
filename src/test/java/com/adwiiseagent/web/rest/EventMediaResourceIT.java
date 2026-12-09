@@ -64,9 +64,9 @@ class EventMediaResourceIT {
     private static final String DEFAULT_FILE_DATA_CONTENT_TYPE = "image/jpg";
     private static final String UPDATED_FILE_DATA_CONTENT_TYPE = "image/png";
 
-    private static final Integer DEFAULT_FILE_SIZE = 1;
-    private static final Integer UPDATED_FILE_SIZE = 2;
-    private static final Integer SMALLER_FILE_SIZE = 1 - 1;
+    private static final Long DEFAULT_FILE_SIZE = 1L;
+    private static final Long UPDATED_FILE_SIZE = 2L;
+    private static final Long SMALLER_FILE_SIZE = 1L - 1L;
 
     private static final Boolean DEFAULT_IS_PUBLIC = false;
     private static final Boolean UPDATED_IS_PUBLIC = true;

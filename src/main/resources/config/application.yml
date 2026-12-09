@@ -62,10 +62,10 @@ spring:
       console-available: true
   servlet:
     multipart:
-      # Per-file limit: supports large images (~20MB) and videos (~200MB)
-      max-file-size: 200MB
+      # Non-staged multipart cap (>= 240MB image max). Videos and files > 4MB are staged to S3, so they never hit this.
+      max-file-size: 250MB
       # Multi-file upload envelope (upload-multiple / several large files in one request)
-      max-request-size: 250MB
+      max-request-size: 260MB
       enabled: true
   cache:
     # Primary cache type - Caffeine for fast in-memory caching
@@ -113,7 +113,7 @@ server:
         http-only: true
   undertow:
     # Must be at least spring.servlet.multipart.max-request-size (Undertow entity body cap)
-    max-http-post-size: 250MB
+    max-http-post-size: 260MB
 
 management:
   endpoints:

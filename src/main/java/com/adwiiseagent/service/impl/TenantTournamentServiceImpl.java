@@ -6,6 +6,7 @@ import com.adwiiseagent.service.S3Service;
 import com.adwiiseagent.service.TenantTournamentService;
 import com.adwiiseagent.service.dto.TenantTournamentDTO;
 import com.adwiiseagent.service.mapper.TenantTournamentMapper;
+import com.adwiiseagent.service.storage.MediaUploadLimits;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
@@ -129,7 +130,7 @@ public class TenantTournamentServiceImpl implements TenantTournamentService {
             throw new IllegalArgumentException("File is required");
         }
         String contentType = file.getContentType();
-        if (contentType == null || !contentType.startsWith("image/")) {
+        if (!MediaUploadLimits.isImage(file)) {
             throw new IllegalArgumentException("File must be an image");
         }
         String filename = file.getOriginalFilename();
@@ -145,9 +146,7 @@ public class TenantTournamentServiceImpl implements TenantTournamentService {
                 throw new IllegalArgumentException("File must be an image (PNG, JPG, JPEG, GIF, or WEBP)");
             }
         }
-        if (file.getSize() > 10 * 1024 * 1024) {
-            throw new IllegalArgumentException("File size must be less than 10MB");
-        }
+        MediaUploadLimits.validateImageSize(file);
         String s3Path = s3Service.generateTenantTournamentImagePath(tenantId, kind, file.getOriginalFilename());
         String s3Url = s3Service.uploadFile(s3Path, file);
         log.debug("Uploaded tournament {} image for tenant {} to {}", kind, tenantId, s3Url);

@@ -4,6 +4,9 @@ import com.adwiiseagent.service.S3Service;
 import com.amazonaws.HttpMethod;
 import com.amazonaws.services.s3.AmazonS3;
 import com.amazonaws.services.s3.model.*;
+import com.amazonaws.services.s3.transfer.Copy;
+import com.amazonaws.services.s3.transfer.TransferManager;
+import com.amazonaws.services.s3.transfer.TransferManagerBuilder;
 import java.net.URL;
 import java.util.Date;
 import java.util.UUID;
@@ -600,6 +603,28 @@ public class S3ServiceImpl implements S3Service {
     }
 
     @Override
+    public String generateFacilityRentalsHeroImagePath(String tenantId, String originalFilename) {
+        String timestamp = String.valueOf(System.currentTimeMillis());
+        String uuid = UUID.randomUUID().toString().substring(0, 8);
+        String extension = getFileExtension(originalFilename);
+        if (extension == null || extension.isEmpty()) {
+            extension = ".png";
+        }
+        String profilePrefix = getActiveProfilePrefix();
+        String baseName = sanitizeFilename(getBaseFileName(originalFilename));
+
+        return String.format(
+            "%s/media/tenantId/%s/facility-rentals/hero_image/%s_%s_%s%s",
+            profilePrefix,
+            tenantId,
+            baseName,
+            timestamp,
+            uuid,
+            extension
+        );
+    }
+
+    @Override
     public String generateFacilitySpaceEmailHeaderImagePath(String tenantId, Long facilitySpaceId, String originalFilename) {
         String timestamp = String.valueOf(System.currentTimeMillis());
         String uuid = UUID.randomUUID().toString().substring(0, 8);
@@ -862,6 +887,32 @@ public class S3ServiceImpl implements S3Service {
      * Put the file at {@code key}. A file the browser already uploaded to a staging key is
      * copied inside S3 instead of being streamed through this service (needed for large videos).
      */
+    /** Staged objects above this size are copied with parallel multipart copy. */
+    private static final long PARALLEL_COPY_THRESHOLD_BYTES = 64L * 1024 * 1024;
+
+    private volatile TransferManager copyTransferManager;
+
+    private TransferManager copyTransferManager() {
+        TransferManager tm = copyTransferManager;
+        if (tm == null) {
+            synchronized (this) {
+                tm = copyTransferManager;
+                if (tm == null) {
+                    tm =
+                        TransferManagerBuilder
+                            .standard()
+                            .withS3Client(amazonS3)
+                            .withMultipartCopyThreshold(PARALLEL_COPY_THRESHOLD_BYTES)
+                            .withMultipartCopyPartSize(64L * 1024 * 1024)
+                            .withShutDownThreadPools(false)
+                            .build();
+                    copyTransferManager = tm;
+                }
+            }
+        }
+        return tm;
+    }
+
     private void storeObject(String key, MultipartFile file, ObjectMetadata metadata) throws java.io.IOException {
         if (file instanceof com.adwiiseagent.service.storage.S3StagedMultipartFile staged) {
             // Fresh metadata without Content-Length: a copy request has no body.
@@ -872,7 +923,19 @@ public class S3ServiceImpl implements S3Service {
             copyMetadata.setUserMetadata(metadata.getUserMetadata());
             CopyObjectRequest copyRequest = new CopyObjectRequest(staged.getBucketName(), staged.getKey(), bucketName, key)
                 .withNewObjectMetadata(copyMetadata);
-            amazonS3.copyObject(copyRequest);
+            if (staged.getSize() > PARALLEL_COPY_THRESHOLD_BYTES) {
+                // Large staged objects (8K stills up to 240MB, videos up to 2.5GB): parallel multipart copy so
+                // the request finishes well inside the web app's proxy/Amplify timeouts.
+                Copy copy = copyTransferManager().copy(copyRequest);
+                try {
+                    copy.waitForCompletion();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new java.io.IOException("Interrupted while copying staged upload " + staged.getKey(), e);
+                }
+            } else {
+                amazonS3.copyObject(copyRequest);
+            }
             return;
         }
         PutObjectRequest putRequest = new PutObjectRequest(bucketName, key, file.getInputStream(), metadata);
@@ -908,9 +971,21 @@ public class S3ServiceImpl implements S3Service {
     ) {
         try {
             ObjectMetadata metadata = amazonS3.getObjectMetadata(bucketName, stagingKey);
-            String type = metadata.getContentType() != null && !metadata.getContentType().isBlank()
-                ? metadata.getContentType()
-                : contentType;
+            // Prefer a real image/video type from the client when S3 stored a generic binary type
+            // (common with some S3-compatible stores / proxies). Image upload validators require image/*.
+            String s3Type = metadata.getContentType();
+            String type;
+            if (contentType != null && !contentType.isBlank() && contentType.contains("/")) {
+                boolean declaredMedia = contentType.toLowerCase().startsWith("image/") || contentType.toLowerCase().startsWith("video/");
+                boolean s3Generic =
+                    s3Type == null ||
+                    s3Type.isBlank() ||
+                    s3Type.equalsIgnoreCase("application/octet-stream") ||
+                    s3Type.equalsIgnoreCase("binary/octet-stream");
+                type = declaredMedia && s3Generic ? contentType : (s3Type != null && !s3Type.isBlank() ? s3Type : contentType);
+            } else {
+                type = s3Type != null && !s3Type.isBlank() ? s3Type : contentType;
+            }
             return new com.adwiiseagent.service.storage.S3StagedMultipartFile(
                 amazonS3,
                 bucketName,

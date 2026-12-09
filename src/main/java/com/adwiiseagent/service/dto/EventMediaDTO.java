@@ -39,7 +39,7 @@ public class EventMediaDTO implements Serializable {
     @Size(max = 255)
     private String contentType;
 
-    private Integer fileSize;
+    private Long fileSize;
 
     private Boolean isPublic;
 
@@ -204,11 +204,11 @@ public class EventMediaDTO implements Serializable {
         this.contentType = contentType;
     }
 
-    public Integer getFileSize() {
+    public Long getFileSize() {
         return fileSize;
     }
 
-    public void setFileSize(Integer fileSize) {
+    public void setFileSize(Long fileSize) {
         this.fileSize = fileSize;
     }
 
