@@ -28,6 +28,8 @@ public class EventDetailsCriteria implements Serializable, Criteria {
 
     private StringFilter title;
 
+    private StringFilter slug;
+
     private StringFilter caption;
 
     private StringFilter description;
@@ -105,6 +107,7 @@ public class EventDetailsCriteria implements Serializable, Criteria {
         this.id = other.id == null ? null : other.id.copy();
         this.tenantId = other.tenantId == null ? null : other.tenantId.copy();
         this.title = other.title == null ? null : other.title.copy();
+        this.slug = other.slug == null ? null : other.slug.copy();
         this.caption = other.caption == null ? null : other.caption.copy();
         this.description = other.description == null ? null : other.description.copy();
         this.ocrText = other.ocrText == null ? null : other.ocrText.copy();
@@ -176,6 +179,21 @@ public class EventDetailsCriteria implements Serializable, Criteria {
 
     public void setTenantId(StringFilter tenantId) {
         this.tenantId = tenantId;
+    }
+
+    public StringFilter getSlug() {
+        return slug;
+    }
+
+    public StringFilter slug() {
+        if (slug == null) {
+            slug = new StringFilter();
+        }
+        return slug;
+    }
+
+    public void setSlug(StringFilter slug) {
+        this.slug = slug;
     }
 
     public StringFilter getTitle() {
@@ -730,6 +748,7 @@ public class EventDetailsCriteria implements Serializable, Criteria {
             Objects.equals(id, that.id) &&
             Objects.equals(tenantId, that.tenantId) &&
             Objects.equals(title, that.title) &&
+            Objects.equals(slug, that.slug) &&
             Objects.equals(caption, that.caption) &&
             Objects.equals(description, that.description) &&
             Objects.equals(startDate, that.startDate) &&
@@ -772,6 +791,7 @@ public class EventDetailsCriteria implements Serializable, Criteria {
             id,
             tenantId,
             title,
+            slug,
             caption,
             description,
             startDate,
@@ -815,6 +835,7 @@ public class EventDetailsCriteria implements Serializable, Criteria {
             (id != null ? "id=" + id + ", " : "") +
             (tenantId != null ? "tenantId=" + tenantId + ", " : "") +
             (title != null ? "title=" + title + ", " : "") +
+            (slug != null ? "slug=" + slug + ", " : "") +
             (caption != null ? "caption=" + caption + ", " : "") +
             (description != null ? "description=" + description + ", " : "") +
             (startDate != null ? "startDate=" + startDate + ", " : "") +

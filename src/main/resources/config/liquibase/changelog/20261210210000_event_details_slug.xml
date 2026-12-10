@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        event_details.slug: readable share links (/events/<slug>), unique per tenant.
+        Mirrors adwiise-agent-database-repo SQLS/migrations/20261210210000_event_details_slug.sql
+        (that file also backfills existing rows; the backend fills new/blank slugs on save).
+    -->
+    <changeSet id="20261210210000-1" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="event_details"/>
+            <not>
+                <columnExists tableName="event_details" columnName="slug"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.event_details
+    ADD COLUMN slug character varying(120);
+        </sql>
+        <comment>Readable share-link slug per event</comment>
+    </changeSet>
+
+    <changeSet id="20261210210000-2" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="event_details"/>
+            <not>
+                <indexExists tableName="event_details" indexName="ux_event_details_tenant_slug"/>
+            </not>
+        </preConditions>
+        <sql>
+CREATE UNIQUE INDEX ux_event_details_tenant_slug
+    ON public.event_details (tenant_id, slug)
+    WHERE slug IS NOT NULL;
+        </sql>
+        <comment>Slug unique within a tenant</comment>
+    </changeSet>
+</databaseChangeLog>

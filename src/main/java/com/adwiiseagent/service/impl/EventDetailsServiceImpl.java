@@ -4,6 +4,7 @@ import com.adwiiseagent.domain.EventDetails;
 import com.adwiiseagent.domain.EventRecurrenceSeries;
 import com.adwiiseagent.domain.enumeration.RecurrenceEndType;
 import com.adwiiseagent.domain.enumeration.RecurrencePattern;
+import com.adwiiseagent.errors.BadRequestAlertException;
 import com.adwiiseagent.repository.EventDetailsRepository;
 import com.adwiiseagent.repository.EventRecurrenceSeriesRepository;
 import com.adwiiseagent.service.EventDetailsService;
@@ -11,6 +12,7 @@ import com.adwiiseagent.service.RecurringEventGenerationService;
 import com.adwiiseagent.service.dto.EventDetailsDTO;
 import com.adwiiseagent.service.mapper.EventDetailsMapper;
 import com.adwiiseagent.service.validation.EventDetailsTextSanitizer;
+import com.adwiiseagent.service.validation.EventSlugs;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
@@ -86,6 +88,7 @@ public class EventDetailsServiceImpl implements EventDetailsService {
         }
 
         EventDetailsTextSanitizer.applyToEntity(eventDetails);
+        assignSlug(eventDetails);
 
         // Save operation - duplicate key violations are handled automatically by SequenceSynchronizationAspect
         eventDetails = eventDetailsRepository.save(eventDetails);
@@ -213,6 +216,7 @@ public class EventDetailsServiceImpl implements EventDetailsService {
         }
 
         EventDetailsTextSanitizer.applyToEntity(eventDetails);
+        assignSlug(eventDetails);
 
         eventDetails = eventDetailsRepository.save(eventDetails);
 
@@ -399,6 +403,7 @@ public class EventDetailsServiceImpl implements EventDetailsService {
                 }
 
                 EventDetailsTextSanitizer.applyToEntity(existingEventDetails);
+                assignSlug(existingEventDetails);
 
                 return existingEventDetails;
             })
@@ -1174,6 +1179,38 @@ public class EventDetailsServiceImpl implements EventDetailsService {
             log.error("Failed to create/update recurrence series for event: {}", eventDetails.getId(), e);
             // Don't throw exception - allow event to be saved without series record
         }
+    }
+
+    /**
+     * Readable share-link slug (/events/{slug}). Blank -> generated from the title and made unique
+     * within the tenant (-2, -3, ...). An admin-entered slug is normalized; if another event of the
+     * same tenant already uses it, the request is rejected.
+     */
+    private void assignSlug(EventDetails eventDetails) {
+        String tenantId = eventDetails.getTenantId();
+        Long id = eventDetails.getId();
+        String requested = EventSlugs.normalize(eventDetails.getSlug());
+        if (requested != null) {
+            if (eventDetailsRepository.existsSlugInTenant(tenantId, requested, id)) {
+                throw new BadRequestAlertException(
+                    "Share link '" + requested + "' is already used by another event",
+                    "eventDetails",
+                    "slugexists"
+                );
+            }
+            eventDetails.setSlug(requested);
+            return;
+        }
+        String base = EventSlugs.normalize(eventDetails.getTitle());
+        if (base == null) {
+            base = "event";
+        }
+        String candidate = base;
+        int n = 2;
+        while (eventDetailsRepository.existsSlugInTenant(tenantId, candidate, id)) {
+            candidate = EventSlugs.withSuffix(base, n++);
+        }
+        eventDetails.setSlug(candidate);
     }
 
     private EventDetailsDTO toSanitizedDto(EventDetails eventDetails) {

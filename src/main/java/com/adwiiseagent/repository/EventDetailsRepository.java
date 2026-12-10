@@ -38,6 +38,14 @@ public interface EventDetailsRepository
      */
     List<EventDetails> findByRecurrenceSeriesId(Long recurrenceSeriesId);
 
+    /** True when another event of the tenant already uses this share-link slug. */
+    @Query(
+        "SELECT COUNT(e) > 0 FROM EventDetails e WHERE e.slug = :slug AND " +
+        "((:tenantId IS NULL AND e.tenantId IS NULL) OR e.tenantId = :tenantId) AND " +
+        "(:excludeId IS NULL OR e.id <> :excludeId)"
+    )
+    boolean existsSlugInTenant(@Param("tenantId") String tenantId, @Param("slug") String slug, @Param("excludeId") Long excludeId);
+
     /**
      * Find all child events by parent event ID.
      * Uses native SQL query to directly query the parent_event_id column,

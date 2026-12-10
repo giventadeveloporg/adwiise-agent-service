@@ -47,6 +47,11 @@ public class EventDetails implements Serializable {
     @Column(name = "title", length = 255, nullable = false)
     private String title;
 
+    /** Readable URL part for share links (/events/{slug}); unique per tenant. */
+    @Size(max = 120)
+    @Column(name = "slug", length = 120)
+    private String slug;
+
     @Size(max = 255)
     @Column(name = "caption", length = 255)
     private String caption;
@@ -312,6 +317,19 @@ public class EventDetails implements Serializable {
 
     public void setTitle(String title) {
         this.title = title;
+    }
+
+    public String getSlug() {
+        return this.slug;
+    }
+
+    public EventDetails slug(String slug) {
+        this.setSlug(slug);
+        return this;
+    }
+
+    public void setSlug(String slug) {
+        this.slug = slug;
     }
 
     public String getCaption() {

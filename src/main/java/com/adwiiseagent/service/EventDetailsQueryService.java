@@ -97,6 +97,9 @@ public class EventDetailsQueryService extends QueryService<EventDetails> {
             if (criteria.getTitle() != null) {
                 specification = specification.and(buildStringSpecification(criteria.getTitle(), EventDetails_.title));
             }
+            if (criteria.getSlug() != null) {
+                specification = specification.and(buildStringSpecification(criteria.getSlug(), EventDetails_.slug));
+            }
             if (criteria.getCaption() != null) {
                 specification = specification.and(buildStringSpecification(criteria.getCaption(), EventDetails_.caption));
             }

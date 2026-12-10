@@ -27,6 +27,9 @@ public class EventDetailsDTO implements Serializable {
     @Size(max = 255)
     private String title;
 
+    @Size(max = 120)
+    private String slug;
+
     @Size(max = 255)
     private String caption;
 
@@ -167,6 +170,14 @@ public class EventDetailsDTO implements Serializable {
 
     public void setTenantId(String tenantId) {
         this.tenantId = tenantId;
+    }
+
+    public String getSlug() {
+        return slug;
+    }
+
+    public void setSlug(String slug) {
+        this.slug = slug;
     }
 
     public String getTitle() {
