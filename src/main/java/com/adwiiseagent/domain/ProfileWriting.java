@@ -40,8 +40,7 @@ public class ProfileWriting implements Serializable {
     @Column(name = "excerpt", length = 2000)
     private String excerpt;
 
-    @Lob
-    @Column(name = "body")
+    @Column(name = "body", columnDefinition = "text")
     private String body;
 
     @Size(max = 1024)
