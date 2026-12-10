@@ -189,24 +189,51 @@ public class FacilitySpaceServiceImpl implements FacilitySpaceService {
         }
     }
 
+    /**
+     * Brings facility_space_amenity in line with the requested codes by diffing, not delete-all + insert.
+     * Hibernate flushes inserts before deletes, so re-inserting an unchanged amenity in the same
+     * transaction hit ux_facility_space_amenity__space_amenity and made every Update space on a space
+     * with amenities fail.
+     */
     private void syncAmenities(FacilitySpace space, List<String> amenityCodes) {
         if (amenityCodes == null) {
             return;
         }
-        spaceAmenityRepository.deleteByFacilitySpaceId(space.getId());
         Set<String> uniqueCodes = new LinkedHashSet<>();
         for (String code : amenityCodes) {
             if (code != null && !code.isBlank()) {
                 uniqueCodes.add(code.trim().toUpperCase());
             }
         }
-        List<FacilitySpaceAmenity> rows = new ArrayList<>();
+        Set<Long> wantedCatalogIds = new LinkedHashSet<>();
         for (String code : uniqueCodes) {
-            FacilityAmenityCatalog catalog = resolveCatalog(code, space.getTenantId());
+            wantedCatalogIds.add(resolveCatalog(code, space.getTenantId()).getId());
+        }
+
+        List<FacilitySpaceAmenity> existing = spaceAmenityRepository.findByFacilitySpaceId(space.getId());
+        Set<Long> keptCatalogIds = new LinkedHashSet<>();
+        List<FacilitySpaceAmenity> toDelete = new ArrayList<>();
+        for (FacilitySpaceAmenity row : existing) {
+            Long catalogId = row.getAmenityCatalogId();
+            if (catalogId != null && wantedCatalogIds.contains(catalogId) && keptCatalogIds.add(catalogId)) {
+                continue;
+            }
+            toDelete.add(row);
+        }
+        if (!toDelete.isEmpty()) {
+            spaceAmenityRepository.deleteAll(toDelete);
+            spaceAmenityRepository.flush();
+        }
+
+        List<FacilitySpaceAmenity> rows = new ArrayList<>();
+        for (Long catalogId : wantedCatalogIds) {
+            if (keptCatalogIds.contains(catalogId)) {
+                continue;
+            }
             FacilitySpaceAmenity row = new FacilitySpaceAmenity();
             row.setTenantId(space.getTenantId());
             row.setFacilitySpaceId(space.getId());
-            row.setAmenityCatalogId(catalog.getId());
+            row.setAmenityCatalogId(catalogId);
             rows.add(row);
         }
         if (!rows.isEmpty()) {
