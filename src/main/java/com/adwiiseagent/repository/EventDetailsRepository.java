@@ -38,7 +38,11 @@ public interface EventDetailsRepository
      */
     List<EventDetails> findByRecurrenceSeriesId(Long recurrenceSeriesId);
 
-    /** True when another event of the tenant already uses this share-link slug. */
+    /**
+     * True when another event of the tenant already uses this share-link slug.
+     * Flush mode COMMIT: the entity being saved may already carry the new slug, and an auto-flush here would hit the unique index.
+     */
+    @QueryHints(@jakarta.persistence.QueryHint(name = "org.hibernate.flushMode", value = "COMMIT"))
     @Query(
         "SELECT COUNT(e) > 0 FROM EventDetails e WHERE e.slug = :slug AND " +
         "((:tenantId IS NULL AND e.tenantId IS NULL) OR e.tenantId = :tenantId) AND " +
