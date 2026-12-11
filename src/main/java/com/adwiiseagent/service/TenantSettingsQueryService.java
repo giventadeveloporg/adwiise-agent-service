@@ -91,6 +91,9 @@ public class TenantSettingsQueryService extends QueryService<TenantSettings> {
             if (criteria.getTenantId() != null) {
                 specification = specification.and(buildStringSpecification(criteria.getTenantId(), TenantSettings_.tenantId));
             }
+            if (criteria.getSiteType() != null) {
+                specification = specification.and(buildStringSpecification(criteria.getSiteType(), TenantSettings_.siteType));
+            }
             if (criteria.getRepositoryUrl() != null) {
                 specification = specification.and(buildStringSpecification(criteria.getRepositoryUrl(), TenantSettings_.repositoryUrl));
             }

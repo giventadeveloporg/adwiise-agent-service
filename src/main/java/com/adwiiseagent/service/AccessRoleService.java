@@ -132,6 +132,7 @@ public class AccessRoleService {
             throw new BadRequestAlertException("label is required", ENTITY, "labelrequired");
         }
         dto.setLabel(dto.getLabel().trim());
+        dto.setDescription(RosterCatalogGuard.normalizeDescription(dto.getDescription()));
         if (dto.getSortOrder() == null) {
             dto.setSortOrder(0);
         }

@@ -5,7 +5,6 @@ import com.adwiiseagent.repository.TenantOrganizationRepository;
 import com.adwiiseagent.repository.TenantSettingsRepository;
 import com.adwiiseagent.service.RetailSiteTypes;
 import com.adwiiseagent.service.RetailerTypeLookup;
-import com.adwiiseagent.service.SiteTypeCatalogLookup;
 import com.adwiiseagent.service.TenantOrganizationQueryService;
 import com.adwiiseagent.service.TenantOrganizationService;
 import com.adwiiseagent.service.criteria.TenantOrganizationCriteria;
@@ -55,22 +54,19 @@ public class TenantOrganizationResource {
     private final TenantOrganizationQueryService tenantOrganizationQueryService;
 
     private final RetailerTypeLookup retailerTypeLookup;
-    private final SiteTypeCatalogLookup siteTypeCatalogLookup;
 
     public TenantOrganizationResource(
         TenantOrganizationService tenantOrganizationService,
         TenantOrganizationRepository tenantOrganizationRepository,
         TenantSettingsRepository tenantSettingsRepository,
         TenantOrganizationQueryService tenantOrganizationQueryService,
-        RetailerTypeLookup retailerTypeLookup,
-        SiteTypeCatalogLookup siteTypeCatalogLookup
+        RetailerTypeLookup retailerTypeLookup
     ) {
         this.tenantOrganizationService = tenantOrganizationService;
         this.tenantOrganizationRepository = tenantOrganizationRepository;
         this.tenantSettingsRepository = tenantSettingsRepository;
         this.tenantOrganizationQueryService = tenantOrganizationQueryService;
         this.retailerTypeLookup = retailerTypeLookup;
-        this.siteTypeCatalogLookup = siteTypeCatalogLookup;
     }
 
     /**
@@ -87,7 +83,7 @@ public class TenantOrganizationResource {
         if (tenantOrganizationDTO.getId() != null) {
             throw new BadRequestAlertException("A new tenantOrganization cannot already have an ID", ENTITY_NAME, "idexists");
         }
-        validateSiteType(tenantOrganizationDTO, true);
+        validateRetailerFields(tenantOrganizationDTO);
         TenantOrganizationDTO result = tenantOrganizationService.save(tenantOrganizationDTO);
         return ResponseEntity
             .created(new URI("/api/tenant-organizations/" + result.getId()))
@@ -121,7 +117,7 @@ public class TenantOrganizationResource {
         if (!tenantOrganizationRepository.existsById(id)) {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
-        validateSiteType(tenantOrganizationDTO, true);
+        validateRetailerFields(tenantOrganizationDTO);
 
         TenantOrganizationDTO result = tenantOrganizationService.update(tenantOrganizationDTO);
         return ResponseEntity
@@ -157,7 +153,7 @@ public class TenantOrganizationResource {
         if (!tenantOrganizationRepository.existsById(id)) {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
-        validateSiteType(tenantOrganizationDTO, false);
+        validateRetailerFields(tenantOrganizationDTO);
 
         Optional<TenantOrganizationDTO> result = tenantOrganizationService.partialUpdate(tenantOrganizationDTO);
 
@@ -242,19 +238,11 @@ public class TenantOrganizationResource {
         return ResponseUtil.wrapOrNotFound(tenantOrganizationDTO);
     }
 
-    private void validateSiteType(TenantOrganizationDTO tenantOrganizationDTO, boolean required) {
+    /** Retailer pack lives on the organization; product site_type is on tenant_settings. */
+    private void validateRetailerFields(TenantOrganizationDTO tenantOrganizationDTO) {
         RetailSiteTypes.normalize(tenantOrganizationDTO);
-        if (tenantOrganizationDTO.getSiteType() == null || tenantOrganizationDTO.getSiteType().isBlank()) {
-            if (required) {
-                throw new BadRequestAlertException("siteType is required", ENTITY_NAME, "sitetyperequired");
-            }
-            return;
-        }
-        siteTypeCatalogLookup.requireAssignable(tenantOrganizationDTO.getSiteType().trim(), null);
-        if (RetailSiteTypes.RETAIL.equals(tenantOrganizationDTO.getSiteType())) {
+        if (tenantOrganizationDTO.getRetailerTypeCode() != null && !tenantOrganizationDTO.getRetailerTypeCode().isBlank()) {
             retailerTypeLookup.requirePackForSite(tenantOrganizationDTO.getRetailerTypeCode(), null, RetailSiteTypes.RETAIL);
-        } else if (tenantOrganizationDTO.getRetailerTypeCode() != null && !tenantOrganizationDTO.getRetailerTypeCode().isBlank()) {
-            tenantOrganizationDTO.setRetailerTypeCode(null);
         }
     }
 

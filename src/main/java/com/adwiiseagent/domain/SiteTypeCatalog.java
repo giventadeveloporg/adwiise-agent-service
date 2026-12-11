@@ -14,7 +14,7 @@ import jakarta.validation.constraints.Size;
 import java.io.Serializable;
 import java.time.Instant;
 
-/** Assignable tenant_organization.site_type. Null tenantId is the shared catalog. */
+/** Assignable tenant_settings.site_type. Null tenantId is the shared catalog. */
 @Entity
 @Table(name = "site_type_catalog")
 public class SiteTypeCatalog implements Serializable {
@@ -44,6 +44,10 @@ public class SiteTypeCatalog implements Serializable {
     @Size(max = 255)
     @Column(name = "hint", length = 255)
     private String hint;
+
+    @Size(max = 500)
+    @Column(name = "description", length = 500)
+    private String description;
 
     @NotNull
     @Size(max = 32)
@@ -127,6 +131,14 @@ public class SiteTypeCatalog implements Serializable {
 
     public void setHint(String hint) {
         this.hint = hint;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public String getModuleKey() {

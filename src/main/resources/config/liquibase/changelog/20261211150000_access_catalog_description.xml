@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Add description to all access-catalog roster tables.
+        Mirrors adwiise-agent-database-repo SQLS/migrations/20261211150000_access_catalog_description.sql.
+    -->
+    <changeSet id="20261211150000-1" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="access_role"/>
+            <not>
+                <columnExists tableName="access_role" columnName="description"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.access_role
+    ADD COLUMN description character varying(500);
+COMMENT ON COLUMN public.access_role.description IS 'Operator-facing explanation of when to use this role. Distinct from short UI hint fields on other catalogs.';
+        </sql>
+    </changeSet>
+
+    <changeSet id="20261211150000-2" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="site_type_catalog"/>
+            <not>
+                <columnExists tableName="site_type_catalog" columnName="description"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.site_type_catalog
+    ADD COLUMN description character varying(500);
+COMMENT ON COLUMN public.site_type_catalog.description IS 'Operator-facing explanation of when to use this site type. Distinct from hint (short UI blurb in Get Started / onboarding).';
+        </sql>
+    </changeSet>
+
+    <changeSet id="20261211150000-3" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="subscription_plan_catalog"/>
+            <not>
+                <columnExists tableName="subscription_plan_catalog" columnName="description"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.subscription_plan_catalog
+    ADD COLUMN description character varying(500);
+COMMENT ON COLUMN public.subscription_plan_catalog.description IS 'Operator-facing explanation of when to use this plan. Distinct from hint (short UI blurb).';
+        </sql>
+    </changeSet>
+
+    <changeSet id="20261211150000-4" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="domain_ownership_catalog"/>
+            <not>
+                <columnExists tableName="domain_ownership_catalog" columnName="description"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.domain_ownership_catalog
+    ADD COLUMN description character varying(500);
+COMMENT ON COLUMN public.domain_ownership_catalog.description IS 'Operator-facing explanation of when to use this ownership option. Distinct from hint (short UI blurb).';
+        </sql>
+    </changeSet>
+
+    <changeSet id="20261211150000-5" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="profile_pack"/>
+            <not>
+                <columnExists tableName="profile_pack" columnName="description"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.profile_pack
+    ADD COLUMN description character varying(500);
+COMMENT ON COLUMN public.profile_pack.description IS 'Operator-facing explanation of when to use this profile pack. Distinct from hint (short UI blurb).';
+        </sql>
+    </changeSet>
+
+    <changeSet id="20261211150000-6" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="retailer_type"/>
+            <not>
+                <columnExists tableName="retailer_type" columnName="description"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.retailer_type
+    ADD COLUMN description character varying(500);
+COMMENT ON COLUMN public.retailer_type.description IS 'Operator-facing explanation of when to use this shop pack. Distinct from hint (short UI blurb).';
+        </sql>
+    </changeSet>
+
+    <changeSet id="20261211150000-7" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="retailer_size_band"/>
+            <not>
+                <columnExists tableName="retailer_size_band" columnName="description"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.retailer_size_band
+    ADD COLUMN description character varying(500);
+COMMENT ON COLUMN public.retailer_size_band.description IS 'Operator-facing explanation of when to use this size band.';
+        </sql>
+    </changeSet>
+
+    <changeSet id="20261211150000-8" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="recommendation_category"/>
+            <not>
+                <columnExists tableName="recommendation_category" columnName="description"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.recommendation_category
+    ADD COLUMN description character varying(500);
+COMMENT ON COLUMN public.recommendation_category.description IS 'Operator-facing explanation of when to use this recommendation category.';
+        </sql>
+    </changeSet>
+</databaseChangeLog>

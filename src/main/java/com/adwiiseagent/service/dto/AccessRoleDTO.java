@@ -20,6 +20,9 @@ public class AccessRoleDTO implements Serializable {
     @Size(max = 255)
     private String label;
 
+    @Size(max = 500)
+    private String description;
+
     private Integer sortOrder;
 
     private Boolean isActive;
@@ -65,6 +68,14 @@ public class AccessRoleDTO implements Serializable {
 
     public void setLabel(String label) {
         this.label = label;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public Integer getSortOrder() {

@@ -45,6 +45,10 @@ public class DomainOwnershipCatalog implements Serializable {
     @Column(name = "hint", length = 255)
     private String hint;
 
+    @Size(max = 500)
+    @Column(name = "description", length = 500)
+    private String description;
+
     @NotNull
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder = 0;
@@ -119,6 +123,14 @@ public class DomainOwnershipCatalog implements Serializable {
 
     public void setHint(String hint) {
         this.hint = hint;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public Integer getSortOrder() {

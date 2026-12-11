@@ -35,8 +35,6 @@ public interface TenantOrganizationRepository
         @Param("excludeId") Long excludeId
     );
 
-    boolean existsBySiteType(String siteType);
-
     boolean existsBySubscriptionPlan(String subscriptionPlan);
 
     boolean existsByRetailerTypeCode(String retailerTypeCode);

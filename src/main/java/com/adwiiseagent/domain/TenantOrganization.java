@@ -140,11 +140,6 @@ public class TenantOrganization implements Serializable {
     @JsonIgnoreProperties(value = { "tenantOrganization" }, allowSetters = true)
     private Set<TenantSettings> tenantSettings = new HashSet<>();
 
-    @NotNull
-    @Size(max = 64)
-    @Column(name = "site_type", length = 64, nullable = false)
-    private String siteType = "EVENT_ORG";
-
     @Size(max = 64)
     @Column(name = "retailer_type_code", length = 64)
     private String retailerTypeCode;
@@ -544,19 +539,6 @@ public class TenantOrganization implements Serializable {
 
     public void setUpdatedAt(ZonedDateTime updatedAt) {
         this.updatedAt = updatedAt;
-    }
-
-    public String getSiteType() {
-        return this.siteType;
-    }
-
-    public TenantOrganization siteType(String siteType) {
-        this.setSiteType(siteType);
-        return this;
-    }
-
-    public void setSiteType(String siteType) {
-        this.siteType = siteType;
     }
 
     public String getRetailerTypeCode() {

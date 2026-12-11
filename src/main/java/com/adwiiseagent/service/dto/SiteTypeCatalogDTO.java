@@ -23,6 +23,9 @@ public class SiteTypeCatalogDTO implements Serializable {
     @Size(max = 255)
     private String hint;
 
+    @Size(max = 500)
+    private String description;
+
     @Size(max = 32)
     private String moduleKey;
 
@@ -72,6 +75,14 @@ public class SiteTypeCatalogDTO implements Serializable {
 
     public void setHint(String hint) {
         this.hint = hint;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public String getModuleKey() {

@@ -4,7 +4,7 @@ import com.adwiiseagent.domain.SiteTypeCatalog;
 import com.adwiiseagent.errors.BadRequestAlertException;
 import com.adwiiseagent.repository.SiteTypeCatalogRepository;
 import com.adwiiseagent.repository.TenantOnboardingRequestRepository;
-import com.adwiiseagent.repository.TenantOrganizationRepository;
+import com.adwiiseagent.repository.TenantSettingsRepository;
 import com.adwiiseagent.service.dto.SiteTypeCatalogDTO;
 import com.adwiiseagent.service.mapper.SiteTypeCatalogMapper;
 import java.util.Optional;
@@ -22,20 +22,20 @@ public class SiteTypeCatalogService {
     private final SiteTypeCatalogRepository repository;
     private final SiteTypeCatalogMapper mapper;
     private final RosterCatalogGuard guard;
-    private final TenantOrganizationRepository tenantOrganizationRepository;
+    private final TenantSettingsRepository tenantSettingsRepository;
     private final TenantOnboardingRequestRepository tenantOnboardingRequestRepository;
 
     public SiteTypeCatalogService(
         SiteTypeCatalogRepository repository,
         SiteTypeCatalogMapper mapper,
         RosterCatalogGuard guard,
-        TenantOrganizationRepository tenantOrganizationRepository,
+        TenantSettingsRepository tenantSettingsRepository,
         TenantOnboardingRequestRepository tenantOnboardingRequestRepository
     ) {
         this.repository = repository;
         this.mapper = mapper;
         this.guard = guard;
-        this.tenantOrganizationRepository = tenantOrganizationRepository;
+        this.tenantSettingsRepository = tenantSettingsRepository;
         this.tenantOnboardingRequestRepository = tenantOnboardingRequestRepository;
     }
 
@@ -118,7 +118,7 @@ public class SiteTypeCatalogService {
     }
 
     private boolean isReferenced(SiteTypeCatalog existing) {
-        if (tenantOrganizationRepository.existsBySiteType(existing.getCode())) {
+        if (tenantSettingsRepository.existsBySiteType(existing.getCode())) {
             return true;
         }
         return tenantOnboardingRequestRepository.existsBySiteType(existing.getCode());
@@ -134,6 +134,7 @@ public class SiteTypeCatalogService {
         if (dto.getHint() != null) {
             dto.setHint(dto.getHint().trim());
         }
+        dto.setDescription(RosterCatalogGuard.normalizeDescription(dto.getDescription()));
         dto.setModuleKey(normalizeModule(dto.getModuleKey()));
         if (dto.getSortOrder() == null) {
             dto.setSortOrder(0);

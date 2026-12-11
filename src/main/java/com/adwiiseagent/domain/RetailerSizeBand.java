@@ -42,6 +42,10 @@ public class RetailerSizeBand implements Serializable {
     @Column(name = "label", length = 255, nullable = false)
     private String label;
 
+    @Size(max = 500)
+    @Column(name = "description", length = 500)
+    private String description;
+
     @NotNull
     @Column(name = "min_locations", nullable = false)
     private Integer minLocations = 1;
@@ -118,6 +122,14 @@ public class RetailerSizeBand implements Serializable {
 
     public void setLabel(String label) {
         this.label = label;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public Integer getMinLocations() {

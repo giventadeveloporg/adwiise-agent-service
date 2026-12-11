@@ -48,6 +48,10 @@ public class ProfilePack implements Serializable {
     @Column(name = "hint", length = 255)
     private String hint;
 
+    @Size(max = 500)
+    @Column(name = "description", length = 500)
+    private String description;
+
     @NotNull
     @Size(max = 64)
     @Column(name = "site_type_code", length = 64, nullable = false)
@@ -130,6 +134,14 @@ public class ProfilePack implements Serializable {
 
     public void setHint(String hint) {
         this.hint = hint;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public String getSiteTypeCode() {

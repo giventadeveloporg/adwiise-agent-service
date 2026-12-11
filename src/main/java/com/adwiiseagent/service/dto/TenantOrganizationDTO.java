@@ -125,9 +125,6 @@ public class TenantOrganizationDTO implements Serializable {
     @NotNull
     private ZonedDateTime updatedAt;
 
-    @NotNull
-    private String siteType;
-
     @Size(max = 64)
     private String retailerTypeCode;
 
@@ -459,14 +456,6 @@ public class TenantOrganizationDTO implements Serializable {
 
     public void setUpdatedAt(ZonedDateTime updatedAt) {
         this.updatedAt = updatedAt;
-    }
-
-    public String getSiteType() {
-        return siteType;
-    }
-
-    public void setSiteType(String siteType) {
-        this.siteType = siteType;
     }
 
     public String getRetailerTypeCode() {

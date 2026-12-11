@@ -43,6 +43,10 @@ public class AccessRole implements Serializable {
     @Column(name = "label", length = 255, nullable = false)
     private String label;
 
+    @Size(max = 500)
+    @Column(name = "description", length = 500)
+    private String description;
+
     @NotNull
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder = 0;
@@ -131,6 +135,14 @@ public class AccessRole implements Serializable {
 
     public void setLabel(String label) {
         this.label = label;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public Integer getSortOrder() {

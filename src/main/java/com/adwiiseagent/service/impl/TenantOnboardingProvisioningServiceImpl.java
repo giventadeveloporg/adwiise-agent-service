@@ -347,7 +347,10 @@ public class TenantOnboardingProvisioningServiceImpl implements TenantOnboarding
         dto.setCountry(request.getCountry());
         dto.setWebsiteUrl("https://" + r.hostname);
         dto.setIsActive(true);
-        dto.setSiteType(request.getSiteType());
+        String packFromSite = RetailSiteTypes.packCodeFromSiteType(request.getSiteType());
+        if (packFromSite != null && (dto.getRetailerTypeCode() == null || dto.getRetailerTypeCode().isBlank())) {
+            dto.setRetailerTypeCode(packFromSite);
+        }
         RetailSiteTypes.normalize(dto);
         dto.setCreatedAt(now);
         dto.setUpdatedAt(now);
@@ -360,6 +363,8 @@ public class TenantOnboardingProvisioningServiceImpl implements TenantOnboarding
         TenantOrganizationDTO orgRef = new TenantOrganizationDTO();
         orgRef.setId(org.getId());
         dto.setTenantOrganization(orgRef);
+        dto.setSiteType(RetailSiteTypes.normalizeSiteTypeCode(request.getSiteType()));
+        RetailSiteTypes.normalize(dto);
         dto.setAllowUserRegistration(true);
         dto.setRequireAdminApproval(false);
         dto.setEnableEmailMarketing(false);
@@ -389,7 +394,7 @@ public class TenantOnboardingProvisioningServiceImpl implements TenantOnboarding
         dto.setEnableGasStationModule(false);
         // DB column enable_retail_module is NOT NULL — always set an explicit boolean.
         dto.setEnableRetailModule(false);
-        if (RetailSiteTypes.RETAIL.equals(org.getSiteType())) {
+        if (RetailSiteTypes.RETAIL.equals(dto.getSiteType())) {
             dto.setEnableRetailModule(true);
             dto.setRetailAiEngineBaseUrl(retailEngineBaseUrl);
         }

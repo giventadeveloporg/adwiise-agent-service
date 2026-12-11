@@ -29,6 +29,12 @@ public class TenantSettings implements Serializable {
     @Column(name = "tenant_id", length = 255, nullable = false, unique = true)
     private String tenantId;
 
+    /** Product archetype for this website (per tenant_id). */
+    @NotNull
+    @Size(max = 64)
+    @Column(name = "site_type", length = 64, nullable = false)
+    private String siteType = "EVENT_ORG";
+
     @Column(name = "allow_user_registration")
     private Boolean allowUserRegistration;
 
@@ -481,6 +487,19 @@ public class TenantSettings implements Serializable {
 
     public void setTenantId(String tenantId) {
         this.tenantId = tenantId;
+    }
+
+    public String getSiteType() {
+        return this.siteType;
+    }
+
+    public TenantSettings siteType(String siteType) {
+        this.setSiteType(siteType);
+        return this;
+    }
+
+    public void setSiteType(String siteType) {
+        this.siteType = siteType;
     }
 
     public Boolean getAllowUserRegistration() {

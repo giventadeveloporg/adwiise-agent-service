@@ -2,6 +2,8 @@ package com.adwiiseagent.web.rest;
 
 import com.adwiiseagent.errors.BadRequestAlertException;
 import com.adwiiseagent.repository.TenantSettingsRepository;
+import com.adwiiseagent.service.RetailSiteTypes;
+import com.adwiiseagent.service.SiteTypeCatalogLookup;
 import com.adwiiseagent.service.TenantSettingsQueryService;
 import com.adwiiseagent.service.TenantSettingsService;
 import com.adwiiseagent.service.criteria.TenantSettingsCriteria;
@@ -52,14 +54,18 @@ public class TenantSettingsResource {
 
     private final TenantSettingsQueryService tenantSettingsQueryService;
 
+    private final SiteTypeCatalogLookup siteTypeCatalogLookup;
+
     public TenantSettingsResource(
         TenantSettingsService tenantSettingsService,
         TenantSettingsRepository tenantSettingsRepository,
-        TenantSettingsQueryService tenantSettingsQueryService
+        TenantSettingsQueryService tenantSettingsQueryService,
+        SiteTypeCatalogLookup siteTypeCatalogLookup
     ) {
         this.tenantSettingsService = tenantSettingsService;
         this.tenantSettingsRepository = tenantSettingsRepository;
         this.tenantSettingsQueryService = tenantSettingsQueryService;
+        this.siteTypeCatalogLookup = siteTypeCatalogLookup;
     }
 
     /**
@@ -76,6 +82,7 @@ public class TenantSettingsResource {
         if (tenantSettingsDTO.getId() != null) {
             throw new BadRequestAlertException("A new tenantSettings cannot already have an ID", ENTITY_NAME, "idexists");
         }
+        validateSiteType(tenantSettingsDTO, true);
         tenantSettingsDTO = tenantSettingsService.save(tenantSettingsDTO);
         return ResponseEntity
             .created(new URI("/api/tenant-settings/" + tenantSettingsDTO.getId()))
@@ -110,6 +117,7 @@ public class TenantSettingsResource {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
+        validateSiteType(tenantSettingsDTO, true);
         tenantSettingsDTO = tenantSettingsService.update(tenantSettingsDTO);
         return ResponseEntity
             .ok()
@@ -164,6 +172,7 @@ public class TenantSettingsResource {
             throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
         }
 
+        validateSiteType(tenantSettingsDTO, false);
         Optional<TenantSettingsDTO> result = tenantSettingsService.partialUpdate(tenantSettingsDTO);
 
         return ResponseUtil.wrapOrNotFound(
@@ -465,6 +474,23 @@ public class TenantSettingsResource {
         } catch (Exception e) {
             LOG.error("Failed to upload default hero image", e);
             throw new BadRequestAlertException("Failed to upload default hero image: " + e.getMessage(), ENTITY_NAME, "uploadFailed");
+        }
+    }
+
+    private void validateSiteType(TenantSettingsDTO tenantSettingsDTO, boolean required) {
+        if (tenantSettingsDTO.getSiteType() == null || tenantSettingsDTO.getSiteType().isBlank()) {
+            if (required) {
+                tenantSettingsDTO.setSiteType(RetailSiteTypes.DEFAULT);
+            } else {
+                return;
+            }
+        }
+        RetailSiteTypes.normalize(tenantSettingsDTO);
+        siteTypeCatalogLookup.requireAssignable(tenantSettingsDTO.getSiteType().trim(), tenantSettingsDTO.getTenantId());
+        if (RetailSiteTypes.RETAIL.equals(tenantSettingsDTO.getSiteType())) {
+            if (tenantSettingsDTO.getEnableRetailModule() == null) {
+                tenantSettingsDTO.setEnableRetailModule(true);
+            }
         }
     }
 }

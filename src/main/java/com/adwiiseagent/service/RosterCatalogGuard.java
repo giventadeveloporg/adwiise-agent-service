@@ -68,6 +68,18 @@ public class RosterCatalogGuard {
         return trimmed;
     }
 
+    /** Operator-facing description; blank becomes null; max 500 chars. */
+    public static String normalizeDescription(String description) {
+        if (description == null || description.isBlank()) {
+            return null;
+        }
+        String trimmed = description.trim();
+        if (trimmed.length() > 500) {
+            throw new BadRequestAlertException("description must be 500 characters or fewer", "rosterCatalog", "descriptiontoolong");
+        }
+        return trimmed;
+    }
+
     private void requireGlobalWrite() {
         if (!globalWriteRequested()) {
             throw new BadRequestAlertException(

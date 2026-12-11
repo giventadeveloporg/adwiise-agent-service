@@ -22,6 +22,8 @@ public interface TenantSettingsRepository extends JpaRepository<TenantSettings, 
      */
     Optional<TenantSettings> findByTenantId(String tenantId);
 
+    boolean existsBySiteType(String siteType);
+
     List<TenantSettings> findByTenantOrganizationId(Long organizationId);
 
     @Query("select s.tenantId from TenantSettings s order by s.tenantId")

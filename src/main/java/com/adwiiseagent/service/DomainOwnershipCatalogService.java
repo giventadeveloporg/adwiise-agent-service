@@ -107,6 +107,7 @@ public class DomainOwnershipCatalogService {
         if (dto.getHint() != null) {
             dto.setHint(dto.getHint().trim());
         }
+        dto.setDescription(RosterCatalogGuard.normalizeDescription(dto.getDescription()));
         if (dto.getSortOrder() == null) {
             dto.setSortOrder(0);
         }

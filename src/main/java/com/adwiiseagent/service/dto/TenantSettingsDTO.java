@@ -23,6 +23,11 @@ public class TenantSettingsDTO implements Serializable {
     @Size(max = 255)
     private String tenantId;
 
+    /** Product archetype for this website: EVENT_ORG | SPORTS_TEAM | … | RETAIL | SCHOOL. */
+    @NotNull
+    @Size(max = 64)
+    private String siteType = "EVENT_ORG";
+
     private Boolean allowUserRegistration;
 
     private Boolean requireAdminApproval;
@@ -439,6 +444,14 @@ public class TenantSettingsDTO implements Serializable {
 
     public void setTenantId(String tenantId) {
         this.tenantId = tenantId;
+    }
+
+    public String getSiteType() {
+        return siteType;
+    }
+
+    public void setSiteType(String siteType) {
+        this.siteType = siteType;
     }
 
     public Boolean getAllowUserRegistration() {

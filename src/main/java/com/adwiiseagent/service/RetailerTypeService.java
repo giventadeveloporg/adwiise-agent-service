@@ -140,6 +140,7 @@ public class RetailerTypeService {
         if (dto.getHint() != null) {
             dto.setHint(dto.getHint().trim());
         }
+        dto.setDescription(RosterCatalogGuard.normalizeDescription(dto.getDescription()));
         dto.setModuleKey(normalizeModule(dto.getModuleKey()));
         if (dto.getSiteTypeCode() == null || dto.getSiteTypeCode().isBlank()) {
             dto.setSiteTypeCode("RETAIL");

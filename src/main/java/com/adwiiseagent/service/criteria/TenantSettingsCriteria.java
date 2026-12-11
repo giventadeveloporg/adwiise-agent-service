@@ -29,6 +29,8 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
 
     private StringFilter tenantId;
 
+    private StringFilter siteType;
+
     private StringFilter repositoryUrl;
 
     private StringFilter repositoryProjectFolder;
@@ -171,6 +173,7 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
     public TenantSettingsCriteria(TenantSettingsCriteria other) {
         this.id = other.optionalId().map(LongFilter::copy).orElse(null);
         this.tenantId = other.optionalTenantId().map(StringFilter::copy).orElse(null);
+        this.siteType = other.optionalSiteType().map(StringFilter::copy).orElse(null);
         this.repositoryUrl = other.optionalRepositoryUrl().map(StringFilter::copy).orElse(null);
         this.repositoryProjectFolder = other.optionalRepositoryProjectFolder().map(StringFilter::copy).orElse(null);
         this.allowUserRegistration = other.optionalAllowUserRegistration().map(BooleanFilter::copy).orElse(null);
@@ -282,6 +285,25 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
 
     public void setTenantId(StringFilter tenantId) {
         this.tenantId = tenantId;
+    }
+
+    public StringFilter getSiteType() {
+        return siteType;
+    }
+
+    public Optional<StringFilter> optionalSiteType() {
+        return Optional.ofNullable(siteType);
+    }
+
+    public StringFilter siteType() {
+        if (siteType == null) {
+            setSiteType(new StringFilter());
+        }
+        return siteType;
+    }
+
+    public void setSiteType(StringFilter siteType) {
+        this.siteType = siteType;
     }
 
     public StringFilter getRepositoryUrl() {
@@ -1577,6 +1599,7 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
         return (
             Objects.equals(id, that.id) &&
             Objects.equals(tenantId, that.tenantId) &&
+            Objects.equals(siteType, that.siteType) &&
             Objects.equals(repositoryUrl, that.repositoryUrl) &&
             Objects.equals(repositoryProjectFolder, that.repositoryProjectFolder) &&
             Objects.equals(allowUserRegistration, that.allowUserRegistration) &&
@@ -1653,6 +1676,7 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
         return Objects.hash(
             id,
             tenantId,
+            siteType,
             repositoryUrl,
             repositoryProjectFolder,
             allowUserRegistration,
@@ -1730,6 +1754,7 @@ public class TenantSettingsCriteria implements Serializable, Criteria {
         return "TenantSettingsCriteria{" +
                 optionalId().map(f -> "id=" + f + ", ").orElse("") +
                 optionalTenantId().map(f -> "tenantId=" + f + ", ").orElse("") +
+                optionalSiteType().map(f -> "siteType=" + f + ", ").orElse("") +
                 optionalAllowUserRegistration().map(f -> "allowUserRegistration=" + f + ", ").orElse("") +
                 optionalRequireAdminApproval().map(f -> "requireAdminApproval=" + f + ", ").orElse("") +
                 optionalEnableWhatsappIntegration().map(f -> "enableWhatsappIntegration=" + f + ", ").orElse("") +

@@ -131,6 +131,7 @@ public class ProfilePackService {
         if (dto.getHint() != null) {
             dto.setHint(dto.getHint().trim());
         }
+        dto.setDescription(RosterCatalogGuard.normalizeDescription(dto.getDescription()));
         if (dto.getSiteTypeCode() == null || dto.getSiteTypeCode().isBlank()) {
             dto.setSiteTypeCode(DEFAULT_SITE_TYPE);
         }

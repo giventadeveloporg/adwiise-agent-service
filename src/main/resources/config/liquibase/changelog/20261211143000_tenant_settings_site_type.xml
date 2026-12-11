@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Move site_type from tenant_organization to tenant_settings.
+        Mirrors adwiise-agent-database-repo SQLS/migrations/20261211143000_tenant_settings_site_type.sql.
+    -->
+    <changeSet id="20261211143000-1" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_settings"/>
+            <not>
+                <columnExists tableName="tenant_settings" columnName="site_type"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.tenant_settings
+    ADD COLUMN site_type character varying(64) DEFAULT 'EVENT_ORG' NOT NULL;
+        </sql>
+        <comment>Product archetype for this website (tenant_id)</comment>
+    </changeSet>
+
+    <changeSet id="20261211143000-2" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_settings"/>
+            <tableExists tableName="tenant_organization"/>
+            <columnExists tableName="tenant_settings" columnName="site_type"/>
+            <columnExists tableName="tenant_organization" columnName="site_type"/>
+        </preConditions>
+        <sql>
+UPDATE public.tenant_settings ts
+SET site_type = COALESCE(NULLIF(btrim(org.site_type), ''), 'EVENT_ORG')
+FROM public.tenant_organization org
+WHERE ts.tenant_organization_id = org.id
+  AND org.site_type IS NOT NULL;
+        </sql>
+        <comment>Backfill tenant_settings.site_type from tenant_organization.site_type</comment>
+    </changeSet>
+
+    <changeSet id="20261211143000-3" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_organization"/>
+            <columnExists tableName="tenant_organization" columnName="site_type"/>
+        </preConditions>
+        <dropColumn tableName="tenant_organization" columnName="site_type"/>
+        <comment>site_type moved to tenant_settings</comment>
+    </changeSet>
+</databaseChangeLog>

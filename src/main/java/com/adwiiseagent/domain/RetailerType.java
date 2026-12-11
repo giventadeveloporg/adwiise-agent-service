@@ -47,6 +47,10 @@ public class RetailerType implements Serializable {
     @Column(name = "hint", length = 255)
     private String hint;
 
+    @Size(max = 500)
+    @Column(name = "description", length = 500)
+    private String description;
+
     @NotNull
     @Size(max = 32)
     @Column(name = "module_key", length = 32, nullable = false)
@@ -137,6 +141,14 @@ public class RetailerType implements Serializable {
 
     public void setHint(String hint) {
         this.hint = hint;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public String getModuleKey() {

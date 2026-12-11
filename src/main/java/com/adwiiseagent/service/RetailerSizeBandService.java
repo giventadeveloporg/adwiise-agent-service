@@ -154,6 +154,7 @@ public class RetailerSizeBandService {
             throw new BadRequestAlertException("label is required", ENTITY, "labelrequired");
         }
         dto.setLabel(dto.getLabel().trim());
+        dto.setDescription(RosterCatalogGuard.normalizeDescription(dto.getDescription()));
         if (dto.getMinLocations() == null || dto.getMinLocations() < 1) {
             dto.setMinLocations(1);
         }
