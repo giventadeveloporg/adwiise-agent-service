@@ -99,8 +99,14 @@ public class PromotionEmailServiceImpl implements PromotionEmailService {
     }
 
     @Override
-    public Map<String, Object> sendTestEmail(Long templateId, String recipientEmail, String tenantId, Long userId) {
-        log.debug("Request to send test email: templateId={}, recipientEmail={}, tenantId={}", templateId, recipientEmail, tenantId);
+    public Map<String, Object> sendTestEmail(Long templateId, String recipientEmail, String replyToEmail, String tenantId, Long userId) {
+        log.debug(
+            "Request to send test email: templateId={}, recipientEmail={}, replyToEmail={}, tenantId={}",
+            templateId,
+            recipientEmail,
+            replyToEmail,
+            tenantId
+        );
 
         // Use provided email - if not provided, throw error (don't lookup from userId)
         String finalRecipientEmail = recipientEmail;
@@ -116,6 +122,9 @@ public class PromotionEmailServiceImpl implements PromotionEmailService {
             System.currentTimeMillis(),
             userId
         );
+        if (replyToEmail != null && !replyToEmail.isBlank()) {
+            request.setReplyToEmail(replyToEmail.trim());
+        }
 
         PromotionTestEmailJobResponse response = promotionTestEmailBatchJobService.triggerPromotionTestEmailJob(request);
 

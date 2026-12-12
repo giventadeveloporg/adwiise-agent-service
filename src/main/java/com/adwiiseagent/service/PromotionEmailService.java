@@ -16,7 +16,14 @@ public interface PromotionEmailService {
      * @param userId the user ID sending the email
      * @return Map containing success status and message ID
      */
-    Map<String, Object> sendTestEmail(Long templateId, String recipientEmail, String tenantId, Long userId);
+    default Map<String, Object> sendTestEmail(Long templateId, String recipientEmail, String tenantId, Long userId) {
+        return sendTestEmail(templateId, recipientEmail, null, tenantId, userId);
+    }
+
+    /**
+     * Send a test email with an optional Reply-To address (e.g. contact-form visitor).
+     */
+    Map<String, Object> sendTestEmail(Long templateId, String recipientEmail, String replyToEmail, String tenantId, Long userId);
 
     /**
      * Send bulk emails to event registrants or specified recipients.

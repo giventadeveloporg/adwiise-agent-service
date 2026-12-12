@@ -246,7 +246,7 @@ public class PromotionEmailTemplateResource {
      * {@code POST  /promotion-email-templates/:id/send-test} : Send a test email using the template.
      *
      * @param id the id of the template.
-     * @param request the send email request (optional recipientEmail).
+     * @param request the send email request (recipientEmail, optional replyToEmail).
      * @param authentication the authentication object.
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and response body.
      */
@@ -262,8 +262,9 @@ public class PromotionEmailTemplateResource {
         // Don't require Clerk auth lookup - userId can be null
         Long userId = null;
         String recipientEmail = request != null ? request.get("recipientEmail") : null;
+        String replyToEmail = request != null ? request.get("replyToEmail") : null;
 
-        Map<String, Object> result = promotionEmailService.sendTestEmail(id, recipientEmail, tenantId, userId);
+        Map<String, Object> result = promotionEmailService.sendTestEmail(id, recipientEmail, replyToEmail, tenantId, userId);
         if (Boolean.TRUE.equals(result.get("success"))) {
             return ResponseEntity.status(HttpStatus.ACCEPTED).body(result);
         }

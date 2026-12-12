@@ -26,6 +26,11 @@ public class PromotionTestEmailJobRequest {
     @Size(max = 255)
     private String recipientEmail;
 
+    @JsonProperty("replyToEmail")
+    @Email
+    @Size(max = 255)
+    private String replyToEmail;
+
     @JsonProperty("submittedAtEpochMillis")
     private Long submittedAtEpochMillis;
 
@@ -66,6 +71,14 @@ public class PromotionTestEmailJobRequest {
         this.recipientEmail = recipientEmail;
     }
 
+    public String getReplyToEmail() {
+        return replyToEmail;
+    }
+
+    public void setReplyToEmail(String replyToEmail) {
+        this.replyToEmail = replyToEmail;
+    }
+
     public Long getSubmittedAtEpochMillis() {
         return submittedAtEpochMillis;
     }
@@ -93,6 +106,9 @@ public class PromotionTestEmailJobRequest {
             templateId +
             ", recipientEmail='" +
             recipientEmail +
+            '\'' +
+            ", replyToEmail='" +
+            replyToEmail +
             '\'' +
             ", submittedAtEpochMillis=" +
             submittedAtEpochMillis +
