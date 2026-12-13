@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        event_poll.slug: readable share links (/polls/<slug>), unique per tenant.
+        Mirrors adwiise-agent-database-repo SQLS/migrations/20261213090000_event_poll_slug.sql
+        (that file also backfills existing rows; the backend fills new/blank slugs on save).
+    -->
+    <changeSet id="20261213090000-1" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="event_poll"/>
+            <not>
+                <columnExists tableName="event_poll" columnName="slug"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.event_poll
+    ADD COLUMN slug character varying(120);
+        </sql>
+        <comment>Readable share-link slug per poll</comment>
+    </changeSet>
+
+    <changeSet id="20261213090000-2" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="event_poll"/>
+            <not>
+                <indexExists tableName="event_poll" indexName="ux_event_poll_tenant_slug"/>
+            </not>
+        </preConditions>
+        <sql>
+CREATE UNIQUE INDEX ux_event_poll_tenant_slug
+    ON public.event_poll (tenant_id, slug)
+    WHERE slug IS NOT NULL;
+        </sql>
+        <comment>Poll slug unique within a tenant</comment>
+    </changeSet>
+</databaseChangeLog>

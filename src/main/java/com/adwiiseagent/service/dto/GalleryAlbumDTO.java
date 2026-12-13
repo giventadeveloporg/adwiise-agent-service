@@ -24,6 +24,9 @@ public class GalleryAlbumDTO implements Serializable {
     @Size(max = 255)
     private String title;
 
+    @Size(max = 120)
+    private String slug;
+
     @Size(max = 2048)
     private String description;
 
@@ -102,6 +105,14 @@ public class GalleryAlbumDTO implements Serializable {
 
     public void setTitle(String title) {
         this.title = title;
+    }
+
+    public String getSlug() {
+        return slug;
+    }
+
+    public void setSlug(String slug) {
+        this.slug = slug;
     }
 
     public String getDescription() {
@@ -292,6 +303,7 @@ public class GalleryAlbumDTO implements Serializable {
             "id=" + getId() +
             ", tenantId='" + getTenantId() + "'" +
             ", title='" + getTitle() + "'" +
+            ", slug='" + getSlug() + "'" +
             ", description='" + getDescription() + "'" +
             ", coverImageUrl='" + getCoverImageUrl() + "'" +
             ", isPublic='" + getIsPublic() + "'" +

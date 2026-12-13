@@ -234,6 +234,30 @@ public interface S3Service {
     String generateTenantAssociateOrBusinessPartnerLogoPath(String tenantId, Long associateId, String originalFilename);
 
     /**
+     * Generate S3 path for a tenant associate or business partner banner.
+     * Path format: {profile}/media/tenants/{tenantId}/associate-or-business-partners/{associateId}/banner-{uuid}-{filename}
+     */
+    String generateTenantAssociateOrBusinessPartnerBannerPath(String tenantId, Long associateId, String originalFilename);
+
+    /**
+     * Generate S3 path for a tenant associate or business partner hero image.
+     * Path format: {profile}/media/tenants/{tenantId}/associate-or-business-partners/{associateId}/hero-{uuid}-{filename}
+     */
+    String generateTenantAssociateOrBusinessPartnerHeroPath(String tenantId, Long associateId, String originalFilename);
+
+    /**
+     * Generate S3 path for a tenant client testimonial photo.
+     * Path format: {profile}/media/tenants/{tenantId}/client-testimonials/{id}/photo-{uuid}-{filename}
+     */
+    String generateTenantClientTestimonialPhotoPath(String tenantId, Long testimonialId, String originalFilename);
+
+    /**
+     * Generate S3 path for a tenant client testimonial banner.
+     * Path format: {profile}/media/tenants/{tenantId}/client-testimonials/{id}/banner-{uuid}-{filename}
+     */
+    String generateTenantClientTestimonialBannerPath(String tenantId, Long testimonialId, String originalFilename);
+
+    /**
      * Generate S3 path for tenant email header image.
      * Path format: {profile}/media/tenantId/{tenantId}/email_header_image/{filename}_{timestamp}_{uuid}.{ext}
      *

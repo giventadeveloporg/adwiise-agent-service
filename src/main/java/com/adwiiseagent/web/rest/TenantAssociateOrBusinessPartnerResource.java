@@ -219,4 +219,26 @@ public class TenantAssociateOrBusinessPartnerResource {
         TenantAssociateOrBusinessPartnerDTO result = tenantAssociateOrBusinessPartnerService.uploadLogo(id, tenantId, file);
         return ResponseEntity.ok(result);
     }
+
+    @PostMapping(value = "/upload/banner", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<TenantAssociateOrBusinessPartnerDTO> uploadTenantAssociateOrBusinessPartnerBanner(
+        @RequestParam("file") MultipartFile file,
+        @RequestParam("id") Long id,
+        @RequestParam(value = "tenantId", required = false) String tenantId
+    ) {
+        log.debug("REST request to upload banner for TenantAssociateOrBusinessPartner id={}", id);
+        TenantAssociateOrBusinessPartnerDTO result = tenantAssociateOrBusinessPartnerService.uploadBanner(id, tenantId, file);
+        return ResponseEntity.ok(result);
+    }
+
+    @PostMapping(value = "/upload/hero", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<TenantAssociateOrBusinessPartnerDTO> uploadTenantAssociateOrBusinessPartnerHero(
+        @RequestParam("file") MultipartFile file,
+        @RequestParam("id") Long id,
+        @RequestParam(value = "tenantId", required = false) String tenantId
+    ) {
+        log.debug("REST request to upload hero for TenantAssociateOrBusinessPartner id={}", id);
+        TenantAssociateOrBusinessPartnerDTO result = tenantAssociateOrBusinessPartnerService.uploadHero(id, tenantId, file);
+        return ResponseEntity.ok(result);
+    }
 }

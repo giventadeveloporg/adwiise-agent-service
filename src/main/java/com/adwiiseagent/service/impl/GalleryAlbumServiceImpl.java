@@ -2,10 +2,12 @@ package com.adwiiseagent.service.impl;
 
 import com.adwiiseagent.domain.GalleryAlbum;
 import com.adwiiseagent.domain.GalleryCategory;
+import com.adwiiseagent.errors.BadRequestAlertException;
 import com.adwiiseagent.repository.GalleryAlbumRepository;
 import com.adwiiseagent.service.GalleryAlbumService;
 import com.adwiiseagent.service.dto.GalleryAlbumDTO;
 import com.adwiiseagent.service.mapper.GalleryAlbumMapper;
+import com.adwiiseagent.service.validation.EventSlugs;
 import com.adwiiseagent.service.validation.GalleryAlbumCategoryValidator;
 import java.time.ZonedDateTime;
 import java.util.Optional;
@@ -69,6 +71,7 @@ public class GalleryAlbumServiceImpl implements GalleryAlbumService {
             galleryAlbum.setDisplayOrder(0);
         }
 
+        assignSlug(galleryAlbum);
         galleryAlbum = galleryAlbumRepository.save(galleryAlbum);
         return galleryAlbumMapper.toDto(galleryAlbum);
     }
@@ -91,6 +94,7 @@ public class GalleryAlbumServiceImpl implements GalleryAlbumService {
 
         galleryAlbum.setUpdatedAt(ZonedDateTime.now());
 
+        assignSlug(galleryAlbum);
         galleryAlbum = galleryAlbumRepository.save(galleryAlbum);
         return galleryAlbumMapper.toDto(galleryAlbum);
     }
@@ -121,6 +125,7 @@ public class GalleryAlbumServiceImpl implements GalleryAlbumService {
                 );
 
                 existingGalleryAlbum.setUpdatedAt(ZonedDateTime.now());
+                assignSlug(existingGalleryAlbum);
 
                 return existingGalleryAlbum;
             })
@@ -189,5 +194,37 @@ public class GalleryAlbumServiceImpl implements GalleryAlbumService {
         if (galleryAlbumDTO.isEventLocationSet()) {
             galleryAlbum.setEventLocation(galleryAlbumCategoryValidator.normalizeEventLocation(galleryAlbumDTO.getEventLocation()));
         }
+    }
+
+    /**
+     * Readable share-link slug (/gallery?album={slug}). Blank -> generated from the title and made
+     * unique within the tenant (-2, -3, ...). An admin-entered slug is normalized; if another album
+     * of the same tenant already uses it, the request is rejected.
+     */
+    private void assignSlug(GalleryAlbum galleryAlbum) {
+        String tenantId = galleryAlbum.getTenantId();
+        Long id = galleryAlbum.getId();
+        String requested = EventSlugs.normalize(galleryAlbum.getSlug());
+        if (requested != null) {
+            if (galleryAlbumRepository.existsSlugInTenant(tenantId, requested, id)) {
+                throw new BadRequestAlertException(
+                    "Share link '" + requested + "' is already used by another album",
+                    "galleryAlbum",
+                    "slugexists"
+                );
+            }
+            galleryAlbum.setSlug(requested);
+            return;
+        }
+        String base = EventSlugs.normalize(galleryAlbum.getTitle());
+        if (base == null) {
+            base = "album";
+        }
+        String candidate = base;
+        int n = 2;
+        while (galleryAlbumRepository.existsSlugInTenant(tenantId, candidate, id)) {
+            candidate = EventSlugs.withSuffix(base, n++);
+        }
+        galleryAlbum.setSlug(candidate);
     }
 }

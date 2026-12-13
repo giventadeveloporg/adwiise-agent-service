@@ -36,6 +36,10 @@ public class GalleryAlbum implements Serializable {
     @Column(name = "title", length = 255, nullable = false)
     private String title;
 
+    @Size(max = 120)
+    @Column(name = "slug", length = 120)
+    private String slug;
+
     @Size(max = 2048)
     @Column(name = "description", length = 2048)
     private String description;
@@ -133,6 +137,19 @@ public class GalleryAlbum implements Serializable {
 
     public void setTitle(String title) {
         this.title = title;
+    }
+
+    public String getSlug() {
+        return this.slug;
+    }
+
+    public GalleryAlbum slug(String slug) {
+        this.setSlug(slug);
+        return this;
+    }
+
+    public void setSlug(String slug) {
+        this.slug = slug;
     }
 
     public String getDescription() {
@@ -351,6 +368,7 @@ public class GalleryAlbum implements Serializable {
             "id=" + getId() +
             ", tenantId='" + getTenantId() + "'" +
             ", title='" + getTitle() + "'" +
+            ", slug='" + getSlug() + "'" +
             ", description='" + getDescription() + "'" +
             ", ocrText='" + getOcrText() + "'" +
             ", searchText='" + getSearchText() + "'" +

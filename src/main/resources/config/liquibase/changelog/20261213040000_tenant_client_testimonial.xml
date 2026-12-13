@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Tenant client testimonials: tenant_client_testimonial table and header feature switch.
+        Same SQL as adwiise-agent-database-repo SQLS/migrations/20261213040000_tenant_client_testimonial.sql,
+        matching SQLS/Current_Sqls/adwiise_agent_Latest_Schema.sql. Safe to run on a database that already has it.
+    -->
+    <changeSet id="20261213040000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_settings"/>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+
+ALTER TABLE public.tenant_settings
+    ADD COLUMN IF NOT EXISTS show_header_client_testimonials boolean;
+
+COMMENT ON COLUMN public.tenant_settings.show_header_client_testimonials IS
+    'When true, public header shows Client Testimonials. Null uses app default OFF.';
+
+CREATE SEQUENCE IF NOT EXISTS public.tenant_client_testimonial_id_seq
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    START WITH 1
+    CACHE 1;
+
+CREATE TABLE IF NOT EXISTS public.tenant_client_testimonial (
+    id bigint DEFAULT nextval('public.tenant_client_testimonial_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    client_name varchar(255) NOT NULL,
+    client_role_title varchar(255) NULL,
+    company_name varchar(255) NULL,
+    quote text NOT NULL,
+    story_body text NULL,
+    service_focus varchar(100) NULL,
+    rating int4 NULL,
+    photo_url varchar(1024) NULL,
+    banner_image_url varchar(1024) NULL,
+    source_label varchar(255) NULL,
+    source_url varchar(1024) NULL,
+    testimonial_date date NULL,
+    is_featured boolean DEFAULT false NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    priority_ranking int4 DEFAULT 0 NOT NULL,
+    search_text text NULL,
+    created_at timestamp DEFAULT now() NOT NULL,
+    updated_at timestamp DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_client_testimonial_pkey PRIMARY KEY (id),
+    CONSTRAINT check_tenant_client_testimonial_priority_ranking CHECK (priority_ranking >= 0),
+    CONSTRAINT check_tenant_client_testimonial_rating CHECK (rating IS NULL OR (rating >= 1 AND rating <= 5)),
+    CONSTRAINT check_tenant_client_testimonial_url_format_photo CHECK (photo_url IS NULL OR photo_url ~* '^https?://.*'),
+    CONSTRAINT check_tenant_client_testimonial_url_format_banner CHECK (banner_image_url IS NULL OR banner_image_url ~* '^https?://.*'),
+    CONSTRAINT check_tenant_client_testimonial_url_format_source CHECK (source_url IS NULL OR source_url ~* '^https?://.*')
+);
+
+CREATE INDEX IF NOT EXISTS idx_tenant_client_testimonial_tenant_active_priority
+    ON public.tenant_client_testimonial (tenant_id, is_active, priority_ranking);
+
+COMMENT ON TABLE public.tenant_client_testimonial IS
+    'Tenant-scoped client testimonials for public Advisor testimonials catalog and homepage carousel.';
+
+DROP TRIGGER IF EXISTS trg_tenant_client_testimonial_updated_at ON public.tenant_client_testimonial;
+CREATE TRIGGER trg_tenant_client_testimonial_updated_at
+    BEFORE UPDATE ON public.tenant_client_testimonial
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+SELECT pg_catalog.setval(
+    'public.tenant_client_testimonial_id_seq',
+    GREATEST(COALESCE((SELECT MAX(id) FROM public.tenant_client_testimonial), 1), 1),
+    true
+);
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

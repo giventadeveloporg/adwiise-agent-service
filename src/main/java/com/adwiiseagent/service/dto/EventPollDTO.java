@@ -20,6 +20,9 @@ public class EventPollDTO implements Serializable {
     @Size(max = 255)
     private String title;
 
+    @Size(max = 120)
+    private String slug;
+
     @Size(max = 255)
     private String description;
 
@@ -71,6 +74,14 @@ public class EventPollDTO implements Serializable {
 
     public void setTitle(String title) {
         this.title = title;
+    }
+
+    public String getSlug() {
+        return slug;
+    }
+
+    public void setSlug(String slug) {
+        this.slug = slug;
     }
 
     public String getDescription() {
@@ -197,6 +208,7 @@ public class EventPollDTO implements Serializable {
             "id=" + getId() +
             ", tenantId='" + getTenantId() + "'" +
             ", title='" + getTitle() + "'" +
+            ", slug='" + getSlug() + "'" +
             ", description='" + getDescription() + "'" +
             ", isActive='" + getIsActive() + "'" +
             ", isAnonymous='" + getIsAnonymous() + "'" +

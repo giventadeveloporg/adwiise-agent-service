@@ -96,6 +96,9 @@ public class GalleryAlbumQueryService extends QueryService<GalleryAlbum> {
             if (criteria.getTitle() != null) {
                 specification = specification.and(buildStringSpecification(criteria.getTitle(), GalleryAlbum_.title));
             }
+            if (criteria.getSlug() != null) {
+                specification = specification.and(buildStringSpecification(criteria.getSlug(), GalleryAlbum_.slug));
+            }
             if (criteria.getDescription() != null) {
                 specification = specification.and(buildStringSpecification(criteria.getDescription(), GalleryAlbum_.description));
             }

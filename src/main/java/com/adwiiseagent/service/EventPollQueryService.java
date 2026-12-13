@@ -97,6 +97,9 @@ public class EventPollQueryService extends QueryService<EventPoll> {
             if (criteria.getTitle() != null) {
                 specification = specification.and(buildStringSpecification(criteria.getTitle(), EventPoll_.title));
             }
+            if (criteria.getSlug() != null) {
+                specification = specification.and(buildStringSpecification(criteria.getSlug(), EventPoll_.slug));
+            }
             if (criteria.getDescription() != null) {
                 specification = specification.and(buildStringSpecification(criteria.getDescription(), EventPoll_.description));
             }

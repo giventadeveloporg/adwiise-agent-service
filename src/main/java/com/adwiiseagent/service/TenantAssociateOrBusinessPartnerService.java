@@ -28,4 +28,8 @@ public interface TenantAssociateOrBusinessPartnerService {
     List<TenantAssociateOrBusinessPartnerDTO> findByIsActiveOrderByPriorityRanking(Boolean isActive);
 
     TenantAssociateOrBusinessPartnerDTO uploadLogo(Long associateId, String tenantId, MultipartFile file);
+
+    TenantAssociateOrBusinessPartnerDTO uploadBanner(Long associateId, String tenantId, MultipartFile file);
+
+    TenantAssociateOrBusinessPartnerDTO uploadHero(Long associateId, String tenantId, MultipartFile file);
 }

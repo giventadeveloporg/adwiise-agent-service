@@ -595,6 +595,66 @@ public class S3ServiceImpl implements S3Service {
     }
 
     @Override
+    public String generateTenantAssociateOrBusinessPartnerBannerPath(String tenantId, Long associateId, String originalFilename) {
+        String uuid = UUID.randomUUID().toString();
+        String profilePrefix = getActiveProfilePrefix();
+        String filename = originalFilename != null && !originalFilename.isBlank() ? sanitizeFilename(originalFilename) : "banner.png";
+        return String.format(
+            "%s/media/tenants/%s/associate-or-business-partners/%s/banner-%s-%s",
+            profilePrefix,
+            tenantId,
+            associateId,
+            uuid,
+            filename
+        );
+    }
+
+    @Override
+    public String generateTenantAssociateOrBusinessPartnerHeroPath(String tenantId, Long associateId, String originalFilename) {
+        String uuid = UUID.randomUUID().toString();
+        String profilePrefix = getActiveProfilePrefix();
+        String filename = originalFilename != null && !originalFilename.isBlank() ? sanitizeFilename(originalFilename) : "hero.png";
+        return String.format(
+            "%s/media/tenants/%s/associate-or-business-partners/%s/hero-%s-%s",
+            profilePrefix,
+            tenantId,
+            associateId,
+            uuid,
+            filename
+        );
+    }
+
+    @Override
+    public String generateTenantClientTestimonialPhotoPath(String tenantId, Long testimonialId, String originalFilename) {
+        String uuid = UUID.randomUUID().toString();
+        String profilePrefix = getActiveProfilePrefix();
+        String filename = originalFilename != null && !originalFilename.isBlank() ? sanitizeFilename(originalFilename) : "photo.png";
+        return String.format(
+            "%s/media/tenants/%s/client-testimonials/%s/photo-%s-%s",
+            profilePrefix,
+            tenantId,
+            testimonialId,
+            uuid,
+            filename
+        );
+    }
+
+    @Override
+    public String generateTenantClientTestimonialBannerPath(String tenantId, Long testimonialId, String originalFilename) {
+        String uuid = UUID.randomUUID().toString();
+        String profilePrefix = getActiveProfilePrefix();
+        String filename = originalFilename != null && !originalFilename.isBlank() ? sanitizeFilename(originalFilename) : "banner.png";
+        return String.format(
+            "%s/media/tenants/%s/client-testimonials/%s/banner-%s-%s",
+            profilePrefix,
+            tenantId,
+            testimonialId,
+            uuid,
+            filename
+        );
+    }
+
+    @Override
     public String generateTenantEmailHeaderImagePath(String tenantId, String originalFilename) {
         String timestamp = String.valueOf(System.currentTimeMillis());
         String uuid = UUID.randomUUID().toString().substring(0, 8);

@@ -153,7 +153,55 @@ public class TenantAssociateOrBusinessPartnerServiceImpl implements TenantAssoci
     @Override
     public TenantAssociateOrBusinessPartnerDTO uploadLogo(Long associateId, String tenantId, MultipartFile file) {
         log.debug("Request to upload logo for TenantAssociateOrBusinessPartner : {}", associateId);
+        TenantAssociateOrBusinessPartner associate = loadAssociateForUpload(associateId, tenantId, file);
+        String resolvedTenantId = StringUtils.hasText(tenantId) ? tenantId : associate.getTenantId();
+        String s3Path = s3Service.generateTenantAssociateOrBusinessPartnerLogoPath(
+            resolvedTenantId,
+            associateId,
+            file.getOriginalFilename()
+        );
+        String logoUrl = s3Service.uploadFile(s3Path, file);
+        log.debug("Uploaded tenant associate or business partner logo to S3: {}", logoUrl);
+        associate.setLogoUrl(logoUrl);
+        associate.setUpdatedAt(ZonedDateTime.now());
+        return tenantAssociateOrBusinessPartnerMapper.toDto(tenantAssociateOrBusinessPartnerRepository.save(associate));
+    }
 
+    @Override
+    public TenantAssociateOrBusinessPartnerDTO uploadBanner(Long associateId, String tenantId, MultipartFile file) {
+        log.debug("Request to upload banner for TenantAssociateOrBusinessPartner : {}", associateId);
+        TenantAssociateOrBusinessPartner associate = loadAssociateForUpload(associateId, tenantId, file);
+        String resolvedTenantId = StringUtils.hasText(tenantId) ? tenantId : associate.getTenantId();
+        String s3Path = s3Service.generateTenantAssociateOrBusinessPartnerBannerPath(
+            resolvedTenantId,
+            associateId,
+            file.getOriginalFilename()
+        );
+        String bannerUrl = s3Service.uploadFile(s3Path, file);
+        log.debug("Uploaded tenant associate or business partner banner to S3: {}", bannerUrl);
+        associate.setBannerImageUrl(bannerUrl);
+        associate.setUpdatedAt(ZonedDateTime.now());
+        return tenantAssociateOrBusinessPartnerMapper.toDto(tenantAssociateOrBusinessPartnerRepository.save(associate));
+    }
+
+    @Override
+    public TenantAssociateOrBusinessPartnerDTO uploadHero(Long associateId, String tenantId, MultipartFile file) {
+        log.debug("Request to upload hero for TenantAssociateOrBusinessPartner : {}", associateId);
+        TenantAssociateOrBusinessPartner associate = loadAssociateForUpload(associateId, tenantId, file);
+        String resolvedTenantId = StringUtils.hasText(tenantId) ? tenantId : associate.getTenantId();
+        String s3Path = s3Service.generateTenantAssociateOrBusinessPartnerHeroPath(
+            resolvedTenantId,
+            associateId,
+            file.getOriginalFilename()
+        );
+        String heroUrl = s3Service.uploadFile(s3Path, file);
+        log.debug("Uploaded tenant associate or business partner hero to S3: {}", heroUrl);
+        associate.setHeroImageUrl(heroUrl);
+        associate.setUpdatedAt(ZonedDateTime.now());
+        return tenantAssociateOrBusinessPartnerMapper.toDto(tenantAssociateOrBusinessPartnerRepository.save(associate));
+    }
+
+    private TenantAssociateOrBusinessPartner loadAssociateForUpload(Long associateId, String tenantId, MultipartFile file) {
         TenantAssociateOrBusinessPartner associate = tenantAssociateOrBusinessPartnerRepository
             .findById(associateId)
             .orElseThrow(() -> new EntityNotFoundException("TenantAssociateOrBusinessPartner not found: " + associateId));
@@ -162,7 +210,6 @@ public class TenantAssociateOrBusinessPartnerServiceImpl implements TenantAssoci
         if (!StringUtils.hasText(resolvedTenantId)) {
             throw new IllegalArgumentException("tenantId is required");
         }
-
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("File is required");
         }
@@ -170,18 +217,7 @@ public class TenantAssociateOrBusinessPartnerServiceImpl implements TenantAssoci
             throw new IllegalArgumentException("File must be an image");
         }
         MediaUploadLimits.validateImageSize(file);
-
-        String s3Path = s3Service.generateTenantAssociateOrBusinessPartnerLogoPath(
-            resolvedTenantId,
-            associateId,
-            file.getOriginalFilename()
-        );
-        String logoUrl = s3Service.uploadFile(s3Path, file);
-        log.debug("Uploaded tenant associate or business partner logo to S3: {}", logoUrl);
-
-        associate.setLogoUrl(logoUrl);
-        associate.setUpdatedAt(ZonedDateTime.now());
-        return tenantAssociateOrBusinessPartnerMapper.toDto(tenantAssociateOrBusinessPartnerRepository.save(associate));
+        return associate;
     }
 
     private void fillSearchTextIfBlank(TenantAssociateOrBusinessPartner entity) {

@@ -25,6 +25,8 @@ public class GalleryAlbumCriteria implements Serializable, Criteria {
 
     private StringFilter title;
 
+    private StringFilter slug;
+
     private StringFilter description;
 
     private StringFilter ocrText;
@@ -61,6 +63,7 @@ public class GalleryAlbumCriteria implements Serializable, Criteria {
         this.id = other.id == null ? null : other.id.copy();
         this.tenantId = other.tenantId == null ? null : other.tenantId.copy();
         this.title = other.title == null ? null : other.title.copy();
+        this.slug = other.slug == null ? null : other.slug.copy();
         this.description = other.description == null ? null : other.description.copy();
         this.ocrText = other.ocrText == null ? null : other.ocrText.copy();
         this.searchText = other.searchText == null ? null : other.searchText.copy();
@@ -126,6 +129,21 @@ public class GalleryAlbumCriteria implements Serializable, Criteria {
 
     public void setTitle(StringFilter title) {
         this.title = title;
+    }
+
+    public StringFilter getSlug() {
+        return slug;
+    }
+
+    public StringFilter slug() {
+        if (slug == null) {
+            slug = new StringFilter();
+        }
+        return slug;
+    }
+
+    public void setSlug(StringFilter slug) {
+        this.slug = slug;
     }
 
     public StringFilter getDescription() {
@@ -338,6 +356,7 @@ public class GalleryAlbumCriteria implements Serializable, Criteria {
             Objects.equals(id, that.id) &&
             Objects.equals(tenantId, that.tenantId) &&
             Objects.equals(title, that.title) &&
+            Objects.equals(slug, that.slug) &&
             Objects.equals(description, that.description) &&
             Objects.equals(coverImageUrl, that.coverImageUrl) &&
             Objects.equals(isPublic, that.isPublic) &&
@@ -360,6 +379,7 @@ public class GalleryAlbumCriteria implements Serializable, Criteria {
             id,
             tenantId,
             title,
+            slug,
             description,
             coverImageUrl,
             isPublic,
@@ -383,6 +403,7 @@ public class GalleryAlbumCriteria implements Serializable, Criteria {
             (id != null ? "id=" + id + ", " : "") +
             (tenantId != null ? "tenantId=" + tenantId + ", " : "") +
             (title != null ? "title=" + title + ", " : "") +
+            (slug != null ? "slug=" + slug + ", " : "") +
             (description != null ? "description=" + description + ", " : "") +
             (coverImageUrl != null ? "coverImageUrl=" + coverImageUrl + ", " : "") +
             (isPublic != null ? "isPublic=" + isPublic + ", " : "") +

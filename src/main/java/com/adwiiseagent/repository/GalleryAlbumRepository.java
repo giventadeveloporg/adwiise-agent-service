@@ -25,4 +25,16 @@ public interface GalleryAlbumRepository extends JpaRepository<GalleryAlbum, Long
      */
     @Query("SELECT COUNT(em) FROM EventMedia em WHERE em.album.id = :albumId AND em.isPublic = true")
     Long countPublicMediaByAlbum(@Param("albumId") Long albumId);
+
+    /**
+     * True when another album of the tenant already uses this share-link slug.
+     * Flush mode COMMIT: the entity being saved may already carry the new slug, and an auto-flush here would hit the unique index.
+     */
+    @QueryHints(@jakarta.persistence.QueryHint(name = "org.hibernate.flushMode", value = "COMMIT"))
+    @Query(
+        "SELECT COUNT(e) > 0 FROM GalleryAlbum e WHERE e.slug = :slug AND " +
+        "((:tenantId IS NULL AND e.tenantId IS NULL) OR e.tenantId = :tenantId) AND " +
+        "(:excludeId IS NULL OR e.id <> :excludeId)"
+    )
+    boolean existsSlugInTenant(@Param("tenantId") String tenantId, @Param("slug") String slug, @Param("excludeId") Long excludeId);
 }

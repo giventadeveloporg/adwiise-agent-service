@@ -358,6 +358,10 @@ public class TenantSettings implements Serializable {
     @Column(name = "show_header_associate_or_business_partners")
     private Boolean showHeaderAssociateOrBusinessPartners;
 
+    /** Header menu: Client Testimonials (null = OFF) */
+    @Column(name = "show_header_client_testimonials")
+    private Boolean showHeaderClientTestimonials;
+
     /** Header menu: Projects (null = OFF) */
     @Column(name = "show_header_projects")
     private Boolean showHeaderProjects;
@@ -1077,6 +1081,19 @@ public class TenantSettings implements Serializable {
 
     public void setShowHeaderAssociateOrBusinessPartners(Boolean showHeaderAssociateOrBusinessPartners) {
         this.showHeaderAssociateOrBusinessPartners = showHeaderAssociateOrBusinessPartners;
+    }
+
+    public Boolean getShowHeaderClientTestimonials() {
+        return this.showHeaderClientTestimonials;
+    }
+
+    public TenantSettings showHeaderClientTestimonials(Boolean showHeaderClientTestimonials) {
+        this.setShowHeaderClientTestimonials(showHeaderClientTestimonials);
+        return this;
+    }
+
+    public void setShowHeaderClientTestimonials(Boolean showHeaderClientTestimonials) {
+        this.showHeaderClientTestimonials = showHeaderClientTestimonials;
     }
 
     public Boolean getShowHeaderProjects() {

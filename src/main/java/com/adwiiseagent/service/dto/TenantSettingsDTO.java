@@ -310,6 +310,9 @@ public class TenantSettingsDTO implements Serializable {
     /** Header menu: Associates (null = OFF) */
     private Boolean showHeaderAssociateOrBusinessPartners;
 
+    /** Header menu: Client Testimonials (null = OFF) */
+    private Boolean showHeaderClientTestimonials;
+
     /** Header menu: Projects (null = OFF) */
     private Boolean showHeaderProjects;
 
@@ -1211,6 +1214,14 @@ public class TenantSettingsDTO implements Serializable {
 
     public void setShowHeaderAssociateOrBusinessPartners(Boolean showHeaderAssociateOrBusinessPartners) {
         this.showHeaderAssociateOrBusinessPartners = showHeaderAssociateOrBusinessPartners;
+    }
+
+    public Boolean getShowHeaderClientTestimonials() {
+        return showHeaderClientTestimonials;
+    }
+
+    public void setShowHeaderClientTestimonials(Boolean showHeaderClientTestimonials) {
+        this.showHeaderClientTestimonials = showHeaderClientTestimonials;
     }
 
     public Boolean getShowHeaderProjects() {

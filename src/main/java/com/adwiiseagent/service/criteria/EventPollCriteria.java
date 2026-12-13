@@ -27,6 +27,8 @@ public class EventPollCriteria implements Serializable, Criteria {
 
     private StringFilter title;
 
+    private StringFilter slug;
+
     private StringFilter description;
 
     private BooleanFilter isActive;
@@ -62,6 +64,7 @@ public class EventPollCriteria implements Serializable, Criteria {
         this.id = other.id == null ? null : other.id.copy();
         this.tenantId = other.tenantId == null ? null : other.tenantId.copy();
         this.title = other.title == null ? null : other.title.copy();
+        this.slug = other.slug == null ? null : other.slug.copy();
         this.description = other.description == null ? null : other.description.copy();
         this.isActive = other.isActive == null ? null : other.isActive.copy();
         this.isAnonymous = other.isAnonymous == null ? null : other.isAnonymous.copy();
@@ -126,6 +129,21 @@ public class EventPollCriteria implements Serializable, Criteria {
 
     public void setTitle(StringFilter title) {
         this.title = title;
+    }
+
+    public StringFilter getSlug() {
+        return slug;
+    }
+
+    public StringFilter slug() {
+        if (slug == null) {
+            slug = new StringFilter();
+        }
+        return slug;
+    }
+
+    public void setSlug(StringFilter slug) {
+        this.slug = slug;
     }
 
     public StringFilter getDescription() {
@@ -344,6 +362,7 @@ public class EventPollCriteria implements Serializable, Criteria {
             Objects.equals(id, that.id) &&
             Objects.equals(tenantId, that.tenantId) &&
             Objects.equals(title, that.title) &&
+            Objects.equals(slug, that.slug) &&
             Objects.equals(description, that.description) &&
             Objects.equals(isActive, that.isActive) &&
             Objects.equals(isAnonymous, that.isAnonymous) &&
@@ -367,6 +386,7 @@ public class EventPollCriteria implements Serializable, Criteria {
             id,
             tenantId,
             title,
+            slug,
             description,
             isActive,
             isAnonymous,
@@ -391,6 +411,7 @@ public class EventPollCriteria implements Serializable, Criteria {
             (id != null ? "id=" + id + ", " : "") +
             (tenantId != null ? "tenantId=" + tenantId + ", " : "") +
             (title != null ? "title=" + title + ", " : "") +
+            (slug != null ? "slug=" + slug + ", " : "") +
             (description != null ? "description=" + description + ", " : "") +
             (isActive != null ? "isActive=" + isActive + ", " : "") +
             (isAnonymous != null ? "isAnonymous=" + isAnonymous + ", " : "") +
