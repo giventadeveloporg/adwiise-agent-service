@@ -580,6 +580,21 @@ public class S3ServiceImpl implements S3Service {
     }
 
     @Override
+    public String generateTenantAssociateOrBusinessPartnerLogoPath(String tenantId, Long associateId, String originalFilename) {
+        String uuid = UUID.randomUUID().toString();
+        String profilePrefix = getActiveProfilePrefix();
+        String filename = originalFilename != null && !originalFilename.isBlank() ? sanitizeFilename(originalFilename) : "logo.png";
+        return String.format(
+            "%s/media/tenants/%s/associate-or-business-partners/%s/logo-%s-%s",
+            profilePrefix,
+            tenantId,
+            associateId,
+            uuid,
+            filename
+        );
+    }
+
+    @Override
     public String generateTenantEmailHeaderImagePath(String tenantId, String originalFilename) {
         String timestamp = String.valueOf(System.currentTimeMillis());
         String uuid = UUID.randomUUID().toString().substring(0, 8);

@@ -68,6 +68,8 @@ public class TenantSettingsDTO implements Serializable {
 
     private Boolean showSponsorsSectionInHomePage;
 
+    private Boolean showAssociateOrBusinessPartnersSectionInHomePage;
+
     @Size(max = 500)
     private String twilioAccountSid;
 
@@ -304,6 +306,9 @@ public class TenantSettingsDTO implements Serializable {
 
     /** Header menu: Affiliations (null = OFF) */
     private Boolean showHeaderAffiliations;
+
+    /** Header menu: Associates (null = OFF) */
+    private Boolean showHeaderAssociateOrBusinessPartners;
 
     /** Header menu: Projects (null = OFF) */
     private Boolean showHeaderProjects;
@@ -596,6 +601,14 @@ public class TenantSettingsDTO implements Serializable {
 
     public void setShowSponsorsSectionInHomePage(Boolean showSponsorsSectionInHomePage) {
         this.showSponsorsSectionInHomePage = showSponsorsSectionInHomePage;
+    }
+
+    public Boolean getShowAssociateOrBusinessPartnersSectionInHomePage() {
+        return showAssociateOrBusinessPartnersSectionInHomePage;
+    }
+
+    public void setShowAssociateOrBusinessPartnersSectionInHomePage(Boolean showAssociateOrBusinessPartnersSectionInHomePage) {
+        this.showAssociateOrBusinessPartnersSectionInHomePage = showAssociateOrBusinessPartnersSectionInHomePage;
     }
 
     public String getTwilioAccountSid() {
@@ -1192,6 +1205,14 @@ public class TenantSettingsDTO implements Serializable {
         this.showHeaderAffiliations = showHeaderAffiliations;
     }
 
+    public Boolean getShowHeaderAssociateOrBusinessPartners() {
+        return showHeaderAssociateOrBusinessPartners;
+    }
+
+    public void setShowHeaderAssociateOrBusinessPartners(Boolean showHeaderAssociateOrBusinessPartners) {
+        this.showHeaderAssociateOrBusinessPartners = showHeaderAssociateOrBusinessPartners;
+    }
+
     public Boolean getShowHeaderProjects() {
         return showHeaderProjects;
     }
@@ -1405,6 +1426,7 @@ public class TenantSettingsDTO implements Serializable {
                 ", showEventsSectionInHomePage='" + getShowEventsSectionInHomePage() + "'" +
                 ", showTeamMembersSectionInHomePage='" + getShowTeamMembersSectionInHomePage() + "'" +
                 ", showSponsorsSectionInHomePage='" + getShowSponsorsSectionInHomePage() + "'" +
+                ", showAssociateOrBusinessPartnersSectionInHomePage='" + getShowAssociateOrBusinessPartnersSectionInHomePage() + "'" +
                 ", twilioAccountSid='" + getTwilioAccountSid() + "'" +
                 ", twilioAuthToken='" + getTwilioAuthToken() + "'" +
                 ", twilioWhatsappFrom='" + getTwilioWhatsappFrom() + "'" +
@@ -1460,6 +1482,7 @@ public class TenantSettingsDTO implements Serializable {
                 ", showHeaderServices='" + getShowHeaderServices() + "'" +
                 ", showHeaderAchievements='" + getShowHeaderAchievements() + "'" +
                 ", showHeaderAffiliations='" + getShowHeaderAffiliations() + "'" +
+                ", showHeaderAssociateOrBusinessPartners='" + getShowHeaderAssociateOrBusinessPartners() + "'" +
                 ", showHeaderProjects='" + getShowHeaderProjects() + "'" +
                 ", showHeaderFamily='" + getShowHeaderFamily() + "'" +
                 ", showHeaderTournament='" + getShowHeaderTournament() + "'" +

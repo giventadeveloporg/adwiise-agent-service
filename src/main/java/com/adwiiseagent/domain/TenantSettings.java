@@ -93,6 +93,9 @@ public class TenantSettings implements Serializable {
     @Column(name = "show_sponsors_section_in_home_page")
     private Boolean showSponsorsSectionInHomePage;
 
+    @Column(name = "show_associate_or_business_partners_section_in_home_page")
+    private Boolean showAssociateOrBusinessPartnersSectionInHomePage;
+
     @Size(max = 500)
     @Column(name = "twilio_account_sid", length = 500)
     private String twilioAccountSid;
@@ -350,6 +353,10 @@ public class TenantSettings implements Serializable {
     /** Header menu: Affiliations (null = OFF) */
     @Column(name = "show_header_affiliations")
     private Boolean showHeaderAffiliations;
+
+    /** Header menu: Associates (null = OFF) */
+    @Column(name = "show_header_associate_or_business_partners")
+    private Boolean showHeaderAssociateOrBusinessPartners;
 
     /** Header menu: Projects (null = OFF) */
     @Column(name = "show_header_projects")
@@ -736,6 +743,19 @@ public class TenantSettings implements Serializable {
         this.showSponsorsSectionInHomePage = showSponsorsSectionInHomePage;
     }
 
+    public Boolean getShowAssociateOrBusinessPartnersSectionInHomePage() {
+        return this.showAssociateOrBusinessPartnersSectionInHomePage;
+    }
+
+    public TenantSettings showAssociateOrBusinessPartnersSectionInHomePage(Boolean showAssociateOrBusinessPartnersSectionInHomePage) {
+        this.setShowAssociateOrBusinessPartnersSectionInHomePage(showAssociateOrBusinessPartnersSectionInHomePage);
+        return this;
+    }
+
+    public void setShowAssociateOrBusinessPartnersSectionInHomePage(Boolean showAssociateOrBusinessPartnersSectionInHomePage) {
+        this.showAssociateOrBusinessPartnersSectionInHomePage = showAssociateOrBusinessPartnersSectionInHomePage;
+    }
+
     public Boolean getShowPublicProfileHeroSection() {
         return this.showPublicProfileHeroSection;
     }
@@ -1044,6 +1064,19 @@ public class TenantSettings implements Serializable {
 
     public void setShowHeaderAffiliations(Boolean showHeaderAffiliations) {
         this.showHeaderAffiliations = showHeaderAffiliations;
+    }
+
+    public Boolean getShowHeaderAssociateOrBusinessPartners() {
+        return this.showHeaderAssociateOrBusinessPartners;
+    }
+
+    public TenantSettings showHeaderAssociateOrBusinessPartners(Boolean showHeaderAssociateOrBusinessPartners) {
+        this.setShowHeaderAssociateOrBusinessPartners(showHeaderAssociateOrBusinessPartners);
+        return this;
+    }
+
+    public void setShowHeaderAssociateOrBusinessPartners(Boolean showHeaderAssociateOrBusinessPartners) {
+        this.showHeaderAssociateOrBusinessPartners = showHeaderAssociateOrBusinessPartners;
     }
 
     public Boolean getShowHeaderProjects() {
@@ -1948,6 +1981,7 @@ public class TenantSettings implements Serializable {
                 ", showEventsSectionInHomePage='" + getShowEventsSectionInHomePage() + "'" +
                 ", showTeamMembersSectionInHomePage='" + getShowTeamMembersSectionInHomePage() + "'" +
                 ", showSponsorsSectionInHomePage='" + getShowSponsorsSectionInHomePage() + "'" +
+                ", showAssociateOrBusinessPartnersSectionInHomePage='" + getShowAssociateOrBusinessPartnersSectionInHomePage() + "'" +
                 ", twilioAccountSid='" + getTwilioAccountSid() + "'" +
                 ", twilioAuthToken='" + getTwilioAuthToken() + "'" +
                 ", twilioWhatsappFrom='" + getTwilioWhatsappFrom() + "'" +
@@ -2001,6 +2035,7 @@ public class TenantSettings implements Serializable {
                 ", showHeaderServices='" + getShowHeaderServices() + "'" +
                 ", showHeaderAchievements='" + getShowHeaderAchievements() + "'" +
                 ", showHeaderAffiliations='" + getShowHeaderAffiliations() + "'" +
+                ", showHeaderAssociateOrBusinessPartners='" + getShowHeaderAssociateOrBusinessPartners() + "'" +
                 ", showHeaderProjects='" + getShowHeaderProjects() + "'" +
                 ", showHeaderFamily='" + getShowHeaderFamily() + "'" +
                 ", showHeaderTournament='" + getShowHeaderTournament() + "'" +

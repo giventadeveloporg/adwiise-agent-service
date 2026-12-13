@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Rename tenant_associate → tenant_associate_or_business_partner.
+        Same SQL as adwiise-agent-database-repo SQLS/migrations/20261213010000_rename_tenant_associate_to_associate_or_business_partner.sql.
+        Runs after 20261212210000_tenant_associate.xml (create-then-rename chain).
+    -->
+    <changeSet id="20261213010000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_settings"/>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+-- Rename tenant_associate → tenant_associate_or_business_partner (table, sequence, columns, flags).
+-- Idempotent; safe to re-run after 20261212210000_tenant_associate.sql.
+
+-- Table
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.tables
+        WHERE table_schema = 'public'
+          AND table_name = 'tenant_associate'
+    ) AND NOT EXISTS (
+        SELECT 1
+        FROM information_schema.tables
+        WHERE table_schema = 'public'
+          AND table_name = 'tenant_associate_or_business_partner'
+    ) THEN
+        ALTER TABLE public.tenant_associate
+            RENAME TO tenant_associate_or_business_partner;
+    END IF;
+END $$;
+
+-- Sequence
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relkind = 'S'
+          AND c.relname = 'tenant_associate_id_seq'
+    ) AND NOT EXISTS (
+        SELECT 1 FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relkind = 'S'
+          AND c.relname = 'tenant_associate_or_business_partner_id_seq'
+    ) THEN
+        ALTER SEQUENCE public.tenant_associate_id_seq
+            RENAME TO tenant_associate_or_business_partner_id_seq;
+    END IF;
+END $$;
+
+-- Type column
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'tenant_associate_or_business_partner'
+          AND column_name = 'associate_type'
+    ) AND NOT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'tenant_associate_or_business_partner'
+          AND column_name = 'associate_or_business_partner_type'
+    ) THEN
+        ALTER TABLE public.tenant_associate_or_business_partner
+            RENAME COLUMN associate_type TO associate_or_business_partner_type;
+    END IF;
+END $$;
+
+-- Constraints (rename when old name present on new table)
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN
+        SELECT old_name, new_name
+        FROM (VALUES
+            ('tenant_associate_pkey', 'tenant_associate_or_business_partner_pkey'),
+            ('check_tenant_associate_priority_ranking', 'check_tenant_associate_or_business_partner_priority_ranking'),
+            ('check_tenant_associate_url_format_website', 'check_tenant_associate_or_business_partner_url_format_website'),
+            ('check_tenant_associate_url_format_logo', 'check_tenant_associate_or_business_partner_url_format_logo'),
+            ('check_tenant_associate_url_format_hero', 'check_tenant_associate_or_business_partner_url_format_hero'),
+            ('check_tenant_associate_url_format_banner', 'check_tenant_associate_or_business_partner_url_format_banner'),
+            ('check_tenant_associate_url_format_facebook', 'check_tenant_associate_or_business_partner_url_format_facebook'),
+            ('check_tenant_associate_url_format_instagram', 'check_tenant_associate_or_business_partner_url_format_instagram'),
+            ('check_tenant_associate_url_format_twitter', 'check_tenant_associate_or_business_partner_url_format_twitter'),
+            ('check_tenant_associate_url_format_linkedin', 'check_tenant_associate_or_business_partner_url_format_linkedin'),
+            ('check_tenant_associate_url_format_youtube', 'check_tenant_associate_or_business_partner_url_format_youtube'),
+            ('check_tenant_associate_url_format_tiktok', 'check_tenant_associate_or_business_partner_url_format_tiktok'),
+            ('check_tenant_associate_email_format', 'check_tenant_associate_or_business_partner_email_format')
+        ) AS m(old_name, new_name)
+    LOOP
+        IF EXISTS (
+            SELECT 1
+            FROM pg_constraint c
+            JOIN pg_class t ON c.conrelid = t.oid
+            JOIN pg_namespace n ON t.relnamespace = n.oid
+            WHERE n.nspname = 'public'
+              AND t.relname = 'tenant_associate_or_business_partner'
+              AND c.conname = r.old_name
+        ) AND NOT EXISTS (
+            SELECT 1
+            FROM pg_constraint c
+            JOIN pg_class t ON c.conrelid = t.oid
+            JOIN pg_namespace n ON t.relnamespace = n.oid
+            WHERE n.nspname = 'public'
+              AND t.relname = 'tenant_associate_or_business_partner'
+              AND c.conname = r.new_name
+        ) THEN
+            EXECUTE format(
+                'ALTER TABLE public.tenant_associate_or_business_partner RENAME CONSTRAINT %I TO %I',
+                r.old_name,
+                r.new_name
+            );
+        END IF;
+    END LOOP;
+END $$;
+
+-- Index
+DO $$
+BEGIN
+    IF to_regclass('public.idx_tenant_associate_tenant_active_priority') IS NOT NULL
+       AND to_regclass('public.idx_tenant_associate_or_business_partner_tenant_active_priority') IS NULL
+    THEN
+        ALTER INDEX public.idx_tenant_associate_tenant_active_priority
+            RENAME TO idx_tenant_associate_or_business_partner_tenant_active_priority;
+    END IF;
+END $$;
+
+-- Trigger
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_trigger tg
+        JOIN pg_class t ON tg.tgrelid = t.oid
+        JOIN pg_namespace n ON t.relnamespace = n.oid
+        WHERE n.nspname = 'public'
+          AND t.relname = 'tenant_associate_or_business_partner'
+          AND NOT tg.tgisinternal
+          AND tg.tgname = 'trg_tenant_associate_updated_at'
+    ) AND NOT EXISTS (
+        SELECT 1 FROM pg_trigger tg
+        JOIN pg_class t ON tg.tgrelid = t.oid
+        JOIN pg_namespace n ON t.relnamespace = n.oid
+        WHERE n.nspname = 'public'
+          AND t.relname = 'tenant_associate_or_business_partner'
+          AND NOT tg.tgisinternal
+          AND tg.tgname = 'trg_tenant_associate_or_business_partner_updated_at'
+    ) THEN
+        ALTER TRIGGER trg_tenant_associate_updated_at
+            ON public.tenant_associate_or_business_partner
+            RENAME TO trg_tenant_associate_or_business_partner_updated_at;
+    END IF;
+END $$;
+
+DO $$
+BEGIN
+    IF to_regclass('public.tenant_associate_or_business_partner') IS NOT NULL THEN
+        EXECUTE $cmt$
+            COMMENT ON TABLE public.tenant_associate_or_business_partner IS
+                'Tenant-scoped associate and partner records for the public Associates module.'
+        $cmt$;
+    END IF;
+END $$;
+
+-- tenant_settings feature flags
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'tenant_settings'
+          AND column_name = 'show_associates_section_in_home_page'
+    ) AND NOT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'tenant_settings'
+          AND column_name = 'show_associate_or_business_partners_section_in_home_page'
+    ) THEN
+        ALTER TABLE public.tenant_settings
+            RENAME COLUMN show_associates_section_in_home_page
+            TO show_associate_or_business_partners_section_in_home_page;
+    END IF;
+END $$;
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'tenant_settings'
+          AND column_name = 'show_header_associates'
+    ) AND NOT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'tenant_settings'
+          AND column_name = 'show_header_associate_or_business_partners'
+    ) THEN
+        ALTER TABLE public.tenant_settings
+            RENAME COLUMN show_header_associates
+            TO show_header_associate_or_business_partners;
+    END IF;
+END $$;
+
+COMMENT ON COLUMN public.tenant_settings.show_associate_or_business_partners_section_in_home_page IS
+    'When true, homepage shows the Associates partners section. Null uses app default OFF.';
+COMMENT ON COLUMN public.tenant_settings.show_header_associate_or_business_partners IS
+    'When true, public header shows Associates. Null uses app default OFF.';
+
+DO $$
+BEGIN
+    IF to_regclass('public.tenant_associate_or_business_partner_id_seq') IS NOT NULL
+       AND to_regclass('public.tenant_associate_or_business_partner') IS NOT NULL
+    THEN
+        PERFORM pg_catalog.setval(
+            'public.tenant_associate_or_business_partner_id_seq',
+            GREATEST(
+                COALESCE((SELECT MAX(id) FROM public.tenant_associate_or_business_partner), 1),
+                1
+            ),
+            true
+        );
+    END IF;
+END $$;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'event_site_app')
+       AND to_regclass('public.tenant_associate_or_business_partner') IS NOT NULL
+    THEN
+        GRANT SELECT, INSERT, UPDATE, DELETE ON public.tenant_associate_or_business_partner TO event_site_app;
+        GRANT USAGE, SELECT ON SEQUENCE public.tenant_associate_or_business_partner_id_seq TO event_site_app;
+    END IF;
+END $$;
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

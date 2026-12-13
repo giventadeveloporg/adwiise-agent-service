@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Tenant associates (partners module): tenant_associate table and homepage/header feature switches.
+        Same SQL as adwiise-agent-database-repo SQLS/migrations/20261212210000_tenant_associate.sql,
+        matching SQLS/Current_Sqls/adwiise_agent_Latest_Schema.sql. Safe to run on a database that already has it.
+    -->
+    <changeSet id="20261212210000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_settings"/>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+
+ALTER TABLE public.tenant_settings
+    ADD COLUMN IF NOT EXISTS show_associates_section_in_home_page boolean;
+
+ALTER TABLE public.tenant_settings
+    ADD COLUMN IF NOT EXISTS show_header_associates boolean;
+
+COMMENT ON COLUMN public.tenant_settings.show_associates_section_in_home_page IS
+    'When true, homepage shows the Associates partners section. Null uses app default OFF.';
+COMMENT ON COLUMN public.tenant_settings.show_header_associates IS
+    'When true, public header shows Associates. Null uses app default OFF.';
+
+CREATE SEQUENCE IF NOT EXISTS public.tenant_associate_id_seq
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    START WITH 1
+    CACHE 1;
+
+CREATE TABLE IF NOT EXISTS public.tenant_associate (
+    id bigint DEFAULT nextval('public.tenant_associate_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    name varchar(255) NOT NULL,
+    associate_type varchar(100) NOT NULL,
+    company_name varchar(255) NULL,
+    tagline varchar(500) NULL,
+    description text NULL,
+    website_url varchar(1024) NULL,
+    contact_email varchar(255) NULL,
+    contact_phone varchar(50) NULL,
+    logo_url varchar(1024) NULL,
+    hero_image_url varchar(1024) NULL,
+    banner_image_url varchar(1024) NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    priority_ranking int4 DEFAULT 0 NOT NULL,
+    facebook_url varchar(1024) NULL,
+    instagram_url varchar(1024) NULL,
+    twitter_url varchar(1024) NULL,
+    linkedin_url varchar(1024) NULL,
+    youtube_url varchar(1024) NULL,
+    tiktok_url varchar(1024) NULL,
+    search_text text NULL,
+    created_at timestamp DEFAULT now() NOT NULL,
+    updated_at timestamp DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_associate_pkey PRIMARY KEY (id),
+    CONSTRAINT check_tenant_associate_priority_ranking CHECK (priority_ranking >= 0),
+    CONSTRAINT check_tenant_associate_url_format_website CHECK (website_url IS NULL OR website_url ~* '^https?://.*'),
+    CONSTRAINT check_tenant_associate_url_format_logo CHECK (logo_url IS NULL OR logo_url ~* '^https?://.*'),
+    CONSTRAINT check_tenant_associate_url_format_hero CHECK (hero_image_url IS NULL OR hero_image_url ~* '^https?://.*'),
+    CONSTRAINT check_tenant_associate_url_format_banner CHECK (banner_image_url IS NULL OR banner_image_url ~* '^https?://.*'),
+    CONSTRAINT check_tenant_associate_url_format_facebook CHECK (facebook_url IS NULL OR facebook_url ~* '^https?://.*'),
+    CONSTRAINT check_tenant_associate_url_format_instagram CHECK (instagram_url IS NULL OR instagram_url ~* '^https?://.*'),
+    CONSTRAINT check_tenant_associate_url_format_twitter CHECK (twitter_url IS NULL OR twitter_url ~* '^https?://.*'),
+    CONSTRAINT check_tenant_associate_url_format_linkedin CHECK (linkedin_url IS NULL OR linkedin_url ~* '^https?://.*'),
+    CONSTRAINT check_tenant_associate_url_format_youtube CHECK (youtube_url IS NULL OR youtube_url ~* '^https?://.*'),
+    CONSTRAINT check_tenant_associate_url_format_tiktok CHECK (tiktok_url IS NULL OR tiktok_url ~* '^https?://.*'),
+    CONSTRAINT check_tenant_associate_email_format CHECK (contact_email IS NULL OR contact_email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')
+);
+
+CREATE INDEX IF NOT EXISTS idx_tenant_associate_tenant_active_priority
+    ON public.tenant_associate (tenant_id, is_active, priority_ranking);
+
+COMMENT ON TABLE public.tenant_associate IS 'Tenant-scoped associate and partner records for the public Associates module.';
+
+DROP TRIGGER IF EXISTS trg_tenant_associate_updated_at ON public.tenant_associate;
+CREATE TRIGGER trg_tenant_associate_updated_at
+    BEFORE UPDATE ON public.tenant_associate
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+SELECT pg_catalog.setval(
+    'public.tenant_associate_id_seq',
+    GREATEST(COALESCE((SELECT MAX(id) FROM public.tenant_associate), 1), 1),
+    true
+);
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

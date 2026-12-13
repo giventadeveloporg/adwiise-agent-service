@@ -213,5 +213,7 @@
     <include file="config/liquibase/changelog/20261210210000_event_details_slug.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261211143000_tenant_settings_site_type.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261211150000_access_catalog_description.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261212210000_tenant_associate.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261213010000_rename_tenant_associate_to_associate_or_business_partner.xml" relativeToChangelogFile="false"/>
     <!-- jhipster-needle-liquibase-add-incremental-changelog - JHipster will add incremental liquibase changelogs here -->
 </databaseChangeLog>
