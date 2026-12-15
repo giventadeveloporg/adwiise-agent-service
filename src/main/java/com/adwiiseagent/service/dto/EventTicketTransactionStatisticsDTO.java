@@ -9,6 +9,8 @@ public class EventTicketTransactionStatisticsDTO implements Serializable {
 
     private Long eventId;
     private int totalTicketsSold;
+    /** Number of purchase transactions (orders), not ticket quantity. */
+    private int totalPurchases;
     private BigDecimal totalAmount;
     private BigDecimal netAmount;
     private Map<String, Integer> ticketsByStatus;
@@ -32,6 +34,14 @@ public class EventTicketTransactionStatisticsDTO implements Serializable {
 
     public void setTotalTicketsSold(int totalTicketsSold) {
         this.totalTicketsSold = totalTicketsSold;
+    }
+
+    public int getTotalPurchases() {
+        return totalPurchases;
+    }
+
+    public void setTotalPurchases(int totalPurchases) {
+        this.totalPurchases = totalPurchases;
     }
 
     public BigDecimal getTotalAmount() {

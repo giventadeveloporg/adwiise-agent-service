@@ -346,6 +346,7 @@ public class EventTicketTransactionServiceImpl implements EventTicketTransaction
             .collect(Collectors.toList());
 
         int totalTicketsSold = transactions.stream().mapToInt(t -> t.getQuantity() != null ? t.getQuantity() : 0).sum();
+        int totalPurchases = transactions.size();
         BigDecimal totalAmount = transactions
             .stream()
             .map(t -> t.getFinalAmount() != null ? t.getFinalAmount() : BigDecimal.ZERO)
@@ -384,6 +385,7 @@ public class EventTicketTransactionServiceImpl implements EventTicketTransaction
         EventTicketTransactionStatisticsDTO stats = new EventTicketTransactionStatisticsDTO();
         stats.setEventId(eventId);
         stats.setTotalTicketsSold(totalTicketsSold);
+        stats.setTotalPurchases(totalPurchases);
         stats.setTotalAmount(totalAmount);
         stats.setNetAmount(netAmount);
         stats.setTicketsByStatus(ticketsByStatus);
