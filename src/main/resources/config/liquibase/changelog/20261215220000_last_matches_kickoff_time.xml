@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        last_matches.kickoff_time + time_zone: match cards can show "7:30 PM EST".
+        Mirrors adwiise-agent-database-repo SQLS/migrations/20261215220000_last_matches_kickoff_time.sql
+    -->
+    <changeSet id="20261215220000-1" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="last_matches"/>
+            <not>
+                <columnExists tableName="last_matches" columnName="kickoff_time"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.last_matches
+    ADD COLUMN kickoff_time time without time zone;
+        </sql>
+        <comment>Kickoff time of a match card (local to time_zone)</comment>
+    </changeSet>
+
+    <changeSet id="20261215220000-2" author="system">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="last_matches"/>
+            <not>
+                <columnExists tableName="last_matches" columnName="time_zone"/>
+            </not>
+        </preConditions>
+        <sql>
+ALTER TABLE public.last_matches
+    ADD COLUMN time_zone character varying(64);
+        </sql>
+        <comment>IANA time zone of the kickoff, e.g. America/New_York</comment>
+    </changeSet>
+</databaseChangeLog>
