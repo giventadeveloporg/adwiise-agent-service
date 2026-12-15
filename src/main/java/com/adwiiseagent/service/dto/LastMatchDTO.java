@@ -3,6 +3,7 @@ package com.adwiiseagent.service.dto;
 import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.Objects;
 
 /**
@@ -48,6 +49,13 @@ public class LastMatchDTO implements Serializable {
     private String matchKind;
 
     private Integer priorityOrder;
+
+    /** Kickoff time ("19:30"), local to timeZone. Optional. */
+    private LocalTime kickoffTime;
+
+    /** IANA time zone, e.g. America/New_York. Optional. */
+    @Size(max = 64)
+    private String timeZone;
 
     private Boolean isActive;
 
@@ -135,6 +143,22 @@ public class LastMatchDTO implements Serializable {
         this.matchKind = matchKind;
     }
 
+    public LocalTime getKickoffTime() {
+        return kickoffTime;
+    }
+
+    public void setKickoffTime(LocalTime kickoffTime) {
+        this.kickoffTime = kickoffTime;
+    }
+
+    public String getTimeZone() {
+        return timeZone;
+    }
+
+    public void setTimeZone(String timeZone) {
+        this.timeZone = timeZone;
+    }
+
     public Integer getPriorityOrder() {
         return priorityOrder;
     }
@@ -203,6 +227,8 @@ public class LastMatchDTO implements Serializable {
             ", title='" + getTitle() + "'" +
             ", matchKind='" + getMatchKind() + "'" +
             ", priorityOrder=" + getPriorityOrder() +
+            ", kickoffTime='" + getKickoffTime() + "'" +
+            ", timeZone='" + getTimeZone() + "'" +
             ", isActive='" + getIsActive() + "'" +
             ", createdAt='" + getCreatedAt() + "'" +
             ", updatedAt='" + getUpdatedAt() + "'" +

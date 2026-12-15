@@ -1,10 +1,13 @@
 package com.adwiiseagent.service.impl;
 
 import com.adwiiseagent.domain.LastMatch;
+import com.adwiiseagent.errors.BadRequestAlertException;
 import com.adwiiseagent.repository.LastMatchRepository;
 import com.adwiiseagent.service.LastMatchService;
 import com.adwiiseagent.service.dto.LastMatchDTO;
 import com.adwiiseagent.service.mapper.LastMatchMapper;
+import java.time.DateTimeException;
+import java.time.ZoneId;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +35,7 @@ public class LastMatchServiceImpl implements LastMatchService {
     @Override
     public LastMatchDTO save(LastMatchDTO lastMatchDTO) {
         LOG.debug("Request to save LastMatch : {}", lastMatchDTO);
+        normalizeTimeZone(lastMatchDTO);
         LastMatch lastMatch = lastMatchMapper.toEntity(lastMatchDTO);
 
         if (lastMatch.getId() != null) {
@@ -46,6 +50,7 @@ public class LastMatchServiceImpl implements LastMatchService {
     @Override
     public LastMatchDTO update(LastMatchDTO lastMatchDTO) {
         LOG.debug("Request to update LastMatch : {}", lastMatchDTO);
+        normalizeTimeZone(lastMatchDTO);
         LastMatch lastMatch = lastMatchMapper.toEntity(lastMatchDTO);
         lastMatch = lastMatchRepository.save(lastMatch);
         return lastMatchMapper.toDto(lastMatch);
@@ -54,6 +59,7 @@ public class LastMatchServiceImpl implements LastMatchService {
     @Override
     public Optional<LastMatchDTO> partialUpdate(LastMatchDTO lastMatchDTO) {
         LOG.debug("Request to partially update LastMatch : {}", lastMatchDTO);
+        normalizeTimeZone(lastMatchDTO);
 
         return lastMatchRepository
             .findById(lastMatchDTO.getId())
@@ -76,5 +82,25 @@ public class LastMatchServiceImpl implements LastMatchService {
     public void delete(Long id) {
         LOG.debug("Request to delete LastMatch : {}", id);
         lastMatchRepository.deleteById(id);
+    }
+
+    /**
+     * Blank time zone becomes null; anything else must be a valid IANA zone id (400 timezoneinvalid otherwise).
+     */
+    private static void normalizeTimeZone(LastMatchDTO dto) {
+        String zone = dto.getTimeZone();
+        if (zone == null) {
+            return;
+        }
+        String trimmed = zone.trim();
+        if (trimmed.isEmpty()) {
+            dto.setTimeZone(null);
+            return;
+        }
+        try {
+            dto.setTimeZone(ZoneId.of(trimmed).getId());
+        } catch (DateTimeException e) {
+            throw new BadRequestAlertException("Invalid time zone: " + trimmed, "lastMatch", "timezoneinvalid");
+        }
     }
 }

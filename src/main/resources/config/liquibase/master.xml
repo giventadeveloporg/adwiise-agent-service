@@ -218,6 +218,7 @@
     <include file="config/liquibase/changelog/20261213040000_tenant_client_testimonial.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261213090000_event_poll_slug.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261213090100_gallery_album_slug.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261215220000_last_matches_kickoff_time.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261215230000_tenant_organization_search_trgm.xml" relativeToChangelogFile="false"/>
     <!-- jhipster-needle-liquibase-add-incremental-changelog - JHipster will add incremental liquibase changelogs here -->
 </databaseChangeLog>

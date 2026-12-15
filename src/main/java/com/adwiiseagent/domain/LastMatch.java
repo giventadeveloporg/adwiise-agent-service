@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.time.Instant;
+import java.time.LocalTime;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
@@ -72,6 +73,19 @@ public class LastMatch implements Serializable {
 
     @Column(name = "priority_order")
     private Integer priorityOrder;
+
+    /**
+     * Kickoff time on the match day, local to {@link #timeZone}. Null when only the date is known.
+     */
+    @Column(name = "kickoff_time")
+    private LocalTime kickoffTime;
+
+    /**
+     * IANA time zone of the kickoff (e.g. America/New_York), so EST/EDT follows the match date.
+     */
+    @Size(max = 64)
+    @Column(name = "time_zone", length = 64)
+    private String timeZone;
 
     @Column(name = "is_active")
     private Boolean isActive;
@@ -234,6 +248,32 @@ public class LastMatch implements Serializable {
         this.matchKind = matchKind;
     }
 
+    public LocalTime getKickoffTime() {
+        return this.kickoffTime;
+    }
+
+    public LastMatch kickoffTime(LocalTime kickoffTime) {
+        this.setKickoffTime(kickoffTime);
+        return this;
+    }
+
+    public void setKickoffTime(LocalTime kickoffTime) {
+        this.kickoffTime = kickoffTime;
+    }
+
+    public String getTimeZone() {
+        return this.timeZone;
+    }
+
+    public LastMatch timeZone(String timeZone) {
+        this.setTimeZone(timeZone);
+        return this;
+    }
+
+    public void setTimeZone(String timeZone) {
+        this.timeZone = timeZone;
+    }
+
     public Integer getPriorityOrder() {
         return this.priorityOrder;
     }
@@ -319,6 +359,8 @@ public class LastMatch implements Serializable {
             ", title='" + getTitle() + "'" +
             ", matchKind='" + getMatchKind() + "'" +
             ", priorityOrder=" + getPriorityOrder() +
+            ", kickoffTime='" + getKickoffTime() + "'" +
+            ", timeZone='" + getTimeZone() + "'" +
             ", isActive='" + getIsActive() + "'" +
             ", createdAt='" + getCreatedAt() + "'" +
             ", updatedAt='" + getUpdatedAt() + "'" +
