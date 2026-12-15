@@ -184,6 +184,39 @@ public class TenantOrganizationResource {
     }
 
     /**
+     * {@code GET  /tenant-organizations/search} : admin workspace search.
+     * Matches {@code q} (contains, case-insensitive) against organization name, domain, contact email,
+     * city and any website Tenant ID, in one query. Best matches first; {@code X-Total-Count} is exact.
+     *
+     * @param q text to match; blank lists every organization.
+     * @param isActive optional active filter.
+     * @param suspended optional filter: website or dashboard suspended.
+     * @param hasTenantId optional filter: organization owns at least one website Tenant ID.
+     * @param siteType optional {@code tenant_settings.site_type} filter.
+     */
+    @GetMapping("/search")
+    public ResponseEntity<List<TenantOrganizationDTO>> searchTenantOrganizations(
+        @RequestParam(name = "q", required = false) String q,
+        @RequestParam(name = "isActive", required = false) Boolean isActive,
+        @RequestParam(name = "suspended", required = false) Boolean suspended,
+        @RequestParam(name = "hasTenantId", required = false) Boolean hasTenantId,
+        @RequestParam(name = "siteType", required = false) String siteType,
+        @org.springdoc.core.annotations.ParameterObject Pageable pageable
+    ) {
+        log.debug("REST request to search TenantOrganizations: q={}", q);
+        Page<TenantOrganizationDTO> page = tenantOrganizationService.searchWorkspace(
+            q,
+            isActive,
+            suspended,
+            hasTenantId,
+            siteType,
+            pageable
+        );
+        HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(ServletUriComponentsBuilder.fromCurrentRequest(), page);
+        return ResponseEntity.ok().headers(headers).body(page.getContent());
+    }
+
+    /**
      * {@code GET  /tenant-organizations/count} : count all the tenantOrganizations.
      *
      * @param criteria the criteria which the requested entities should match.

@@ -212,6 +212,53 @@ public class TenantOrganizationServiceImpl implements TenantOrganizationService 
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Page<TenantOrganizationDTO> searchWorkspace(
+        String query,
+        Boolean isActive,
+        Boolean suspended,
+        Boolean hasTenantId,
+        String siteType,
+        Pageable pageable
+    ) {
+        String trimmed = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        String escaped = trimmed.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        String pattern = "%" + escaped + "%";
+        String prefix = escaped + "%";
+        String active = isActive == null ? "" : isActive.toString();
+        String suspendedFilter = suspended == null ? "" : suspended.toString();
+        String tenantIdFilter = hasTenantId == null ? "" : hasTenantId.toString();
+        String site = siteType == null ? "" : siteType.trim();
+
+        long total = tenantOrganizationRepository.countWorkspaceOrganizations(pattern, active, suspendedFilter, tenantIdFilter, site);
+        if (total == 0) {
+            return new org.springframework.data.domain.PageImpl<>(List.of(), pageable, 0);
+        }
+        List<Long> ids = tenantOrganizationRepository.searchWorkspaceOrganizationIds(
+            pattern,
+            trimmed,
+            prefix,
+            active,
+            suspendedFilter,
+            tenantIdFilter,
+            site,
+            pageable.getPageSize(),
+            pageable.getOffset()
+        );
+        Map<Long, TenantOrganization> byId = new HashMap<>();
+        for (TenantOrganization organization : tenantOrganizationRepository.findAllById(ids)) {
+            byId.put(organization.getId(), organization);
+        }
+        List<TenantOrganizationDTO> rows = new ArrayList<>();
+        for (Long id : ids) {
+            TenantOrganization organization = byId.get(id);
+            if (organization != null) rows.add(tenantOrganizationMapper.toDto(organization));
+        }
+        decorate(rows);
+        return new org.springframework.data.domain.PageImpl<>(rows, pageable, total);
+    }
+
+    @Override
     public void attachWebsiteTenantIds(List<TenantOrganizationDTO> organizations) {
         decorate(organizations);
     }
