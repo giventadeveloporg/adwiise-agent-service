@@ -76,6 +76,19 @@ public interface TenantOrganizationService {
      */
     TenantOrganizationDTO assignParent(Long organizationId, Long parentOrganizationId);
 
+    /**
+     * Admin workspace search: one query over name, domain, contact email, city and website Tenant IDs,
+     * best match first, with a true total for paging. Blank filters are ignored.
+     */
+    Page<TenantOrganizationDTO> searchWorkspace(
+        String query,
+        Boolean isActive,
+        Boolean suspended,
+        Boolean hasTenantId,
+        String siteType,
+        Pageable pageable
+    );
+
     /** Fill websiteTenantIds from tenant_settings for the given organization rows. */
     void attachWebsiteTenantIds(List<TenantOrganizationDTO> organizations);
 }

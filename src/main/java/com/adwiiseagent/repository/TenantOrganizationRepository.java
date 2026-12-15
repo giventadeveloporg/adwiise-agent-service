@@ -35,6 +35,60 @@ public interface TenantOrganizationRepository
         @Param("excludeId") Long excludeId
     );
 
+    /**
+     * Workspace search WHERE clause. {@code :pattern} is a lower-case LIKE pattern with % and _ escaped.
+     * Matches organization name, domain, contact email, city, or any website Tenant ID of the organization.
+     * Empty-string filters are not applied.
+     */
+    String WORKSPACE_SEARCH_WHERE =
+        " where (:pattern = '%%' " +
+        "   or lower(o.organization_name) like :pattern " +
+        "   or lower(o.domain) like :pattern " +
+        "   or lower(o.contact_email) like :pattern " +
+        "   or lower(o.city) like :pattern " +
+        "   or exists (select 1 from tenant_settings ts where ts.tenant_organization_id = o.id and lower(ts.tenant_id) like :pattern)) " +
+        " and (:isActive = '' or coalesce(o.is_active, true) = (:isActive = 'true')) " +
+        " and (:suspended = '' or (o.website_suspended or o.dashboard_suspended) = (:suspended = 'true')) " +
+        " and (:hasTenantId = '' or exists (select 1 from tenant_settings th where th.tenant_organization_id = o.id) = (:hasTenantId = 'true')) " +
+        " and (:siteType = '' or exists (select 1 from tenant_settings tt where tt.tenant_organization_id = o.id and tt.site_type = :siteType)) ";
+
+    /**
+     * One page of organization ids for the admin workspace search, best match first:
+     * exact Tenant ID, exact name, Tenant ID or name prefix, then the rest by name.
+     */
+    @Query(
+        value = "select o.id from tenant_organization o" +
+        WORKSPACE_SEARCH_WHERE +
+        " order by case " +
+        "   when exists (select 1 from tenant_settings te where te.tenant_organization_id = o.id and lower(te.tenant_id) = :exact) then 0 " +
+        "   when lower(o.organization_name) = :exact then 1 " +
+        "   when exists (select 1 from tenant_settings tp where tp.tenant_organization_id = o.id and lower(tp.tenant_id) like :prefix) then 2 " +
+        "   when lower(o.organization_name) like :prefix then 2 " +
+        "   else 3 end, lower(o.organization_name), o.id " +
+        " limit :limit offset :offset",
+        nativeQuery = true
+    )
+    java.util.List<Long> searchWorkspaceOrganizationIds(
+        @Param("pattern") String pattern,
+        @Param("exact") String exact,
+        @Param("prefix") String prefix,
+        @Param("isActive") String isActive,
+        @Param("suspended") String suspended,
+        @Param("hasTenantId") String hasTenantId,
+        @Param("siteType") String siteType,
+        @Param("limit") int limit,
+        @Param("offset") long offset
+    );
+
+    @Query(value = "select count(*) from tenant_organization o" + WORKSPACE_SEARCH_WHERE, nativeQuery = true)
+    long countWorkspaceOrganizations(
+        @Param("pattern") String pattern,
+        @Param("isActive") String isActive,
+        @Param("suspended") String suspended,
+        @Param("hasTenantId") String hasTenantId,
+        @Param("siteType") String siteType
+    );
+
     boolean existsBySubscriptionPlan(String subscriptionPlan);
 
     boolean existsByRetailerTypeCode(String retailerTypeCode);

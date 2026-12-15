@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Trigram indexes for GET /api/tenant-organizations/search (contains match on name, domain, Tenant ID).
+        Optional: the search works without them. Skips quietly when pg_trgm cannot be created.
+        Mirrors adwiise-agent-database-repo SQLS/migrations/20261215230000_tenant_organization_search_trgm.sql
+    -->
+    <changeSet id="20261215230000-1" author="system">
+        <sql splitStatements="false">
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'pg_trgm') THEN
+        BEGIN
+            CREATE EXTENSION IF NOT EXISTS pg_trgm;
+        EXCEPTION WHEN insufficient_privilege THEN
+            RAISE NOTICE 'pg_trgm not created (insufficient privilege)';
+        END;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm') THEN
+        CREATE INDEX IF NOT EXISTS idx_tenant_organization_name_trgm
+            ON public.tenant_organization USING gin (lower(organization_name) gin_trgm_ops);
+        CREATE INDEX IF NOT EXISTS idx_tenant_organization_domain_trgm
+            ON public.tenant_organization USING gin (lower(domain) gin_trgm_ops);
+        CREATE INDEX IF NOT EXISTS idx_tenant_settings_tenant_id_trgm
+            ON public.tenant_settings USING gin (lower(tenant_id) gin_trgm_ops);
+    END IF;
+END $$;
+        </sql>
+        <comment>Trigram indexes for admin workspace organization search</comment>
+    </changeSet>
+</databaseChangeLog>
