@@ -23,7 +23,6 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -323,6 +322,7 @@ public class EventDetailsServiceImpl implements EventDetailsService {
     }
 
     @Override
+    @CacheEvict(value = "eventDetails", allEntries = true)
     public Optional<EventDetailsDTO> partialUpdate(EventDetailsDTO eventDetailsDTO) {
         log.debug("Request to partially update EventDetails : {}", eventDetailsDTO);
 
@@ -486,7 +486,6 @@ public class EventDetailsServiceImpl implements EventDetailsService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = "eventDetails", key = "#id", unless = "#result == null")
     public Optional<EventDetailsDTO> findOne(Long id) {
         log.debug("Request to get EventDetails : {}", id);
         return eventDetailsRepository.findOneWithEagerRelationships(id).map(this::toSanitizedDto);
