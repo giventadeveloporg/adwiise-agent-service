@@ -44,9 +44,13 @@ public interface TenantOrganizationRepository
         " where (:pattern = '%%' " +
         "   or lower(o.organization_name) like :pattern " +
         "   or lower(o.domain) like :pattern " +
+        "   or lower(o.website_url) like :pattern " +
         "   or lower(o.contact_email) like :pattern " +
         "   or lower(o.city) like :pattern " +
-        "   or exists (select 1 from tenant_settings ts where ts.tenant_organization_id = o.id and lower(ts.tenant_id) like :pattern)) " +
+        "   or exists (select 1 from tenant_settings ts where ts.tenant_organization_id = o.id and lower(ts.tenant_id) like :pattern) " +
+        "   or exists (select 1 from tenant_settings ts join satellite_domain sd on sd.tenant_id = ts.tenant_id " +
+        "              where ts.tenant_organization_id = o.id " +
+        "                and (lower(sd.hostname) like :pattern or lower(sd.domain) like :pattern or lower(sd.display_name) like :pattern))) " +
         " and (:isActive = '' or coalesce(o.is_active, true) = (:isActive = 'true')) " +
         " and (:suspended = '' or (o.website_suspended or o.dashboard_suspended) = (:suspended = 'true')) " +
         " and (:hasTenantId = '' or exists (select 1 from tenant_settings th where th.tenant_organization_id = o.id) = (:hasTenantId = 'true')) " +
@@ -54,16 +58,22 @@ public interface TenantOrganizationRepository
 
     /**
      * One page of organization ids for the admin workspace search, best match first:
-     * exact Tenant ID, exact name, Tenant ID or name prefix, then the rest by name.
+     * exact Tenant ID or satellite hostname, exact name or org domain, prefix matches, then the rest by name.
      */
     @Query(
         value = "select o.id from tenant_organization o" +
         WORKSPACE_SEARCH_WHERE +
         " order by case " +
         "   when exists (select 1 from tenant_settings te where te.tenant_organization_id = o.id and lower(te.tenant_id) = :exact) then 0 " +
+        "   when exists (select 1 from tenant_settings ts join satellite_domain sd on sd.tenant_id = ts.tenant_id " +
+        "                where ts.tenant_organization_id = o.id and lower(sd.hostname) = :exact) then 0 " +
         "   when lower(o.organization_name) = :exact then 1 " +
+        "   when lower(o.domain) = :exact then 1 " +
         "   when exists (select 1 from tenant_settings tp where tp.tenant_organization_id = o.id and lower(tp.tenant_id) like :prefix) then 2 " +
+        "   when exists (select 1 from tenant_settings ts join satellite_domain sd on sd.tenant_id = ts.tenant_id " +
+        "                where ts.tenant_organization_id = o.id and lower(sd.hostname) like :prefix) then 2 " +
         "   when lower(o.organization_name) like :prefix then 2 " +
+        "   when lower(o.domain) like :prefix then 2 " +
         "   else 3 end, lower(o.organization_name), o.id " +
         " limit :limit offset :offset",
         nativeQuery = true

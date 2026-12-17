@@ -1,6 +1,7 @@
 package com.adwiiseagent.repository;
 
 import com.adwiiseagent.domain.SatelliteDomain;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.*;
@@ -17,4 +18,5 @@ public interface SatelliteDomainRepository extends JpaRepository<SatelliteDomain
     List<SatelliteDomain> findByEnabledTrue();
     Optional<SatelliteDomain> findByTenantId(String tenantId);
     List<SatelliteDomain> findAllByTenantId(String tenantId);
+    List<SatelliteDomain> findAllByTenantIdIn(Collection<String> tenantIds);
 }

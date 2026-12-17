@@ -307,6 +307,10 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
             .findById(dto.getId())
             .map(existing -> {
                 manualPaymentRequestMapper.partialUpdate(existing, dto);
+                if (dto.getStatus() == ManualPaymentStatus.REQUESTED) {
+                    existing.setReceivedAt(null);
+                    existing.setReceivedBy(null);
+                }
                 existing.setUpdatedAt(ZonedDateTime.now());
                 return existing;
             })

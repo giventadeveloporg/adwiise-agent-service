@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Tenant additional / department contacts (public.tenant_contact).
+        Same SQL as adwiise-agent-database-repo SQLS/migrations/20261217120000_tenant_contact.sql,
+        matching SQLS/Current_Sqls/adwiise_agent_Latest_Schema.sql. Safe to run on a database that already has it.
+    -->
+    <changeSet id="20261217120000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_settings"/>
+            <not>
+                <tableExists tableName="tenant_contact"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+
+CREATE SEQUENCE IF NOT EXISTS public.tenant_contact_id_seq
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    START WITH 1
+    CACHE 1;
+
+CREATE TABLE IF NOT EXISTS public.tenant_contact (
+    id bigint DEFAULT nextval('public.tenant_contact_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    department_name character varying(150) NOT NULL,
+    contact_type character varying(50) DEFAULT 'DEPARTMENT'::character varying NOT NULL,
+    contact_person_name character varying(255),
+    description character varying(500),
+    email character varying(255),
+    phone character varying(50),
+    toll_free_phone character varying(50),
+    whatsapp_url character varying(1024),
+    chat_url character varying(1024),
+    chat_label character varying(100),
+    website_url character varying(1024),
+    address character varying(500),
+    hours_text character varying(255),
+    is_public boolean DEFAULT true NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    priority_ranking integer DEFAULT 0 NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_contact_pkey PRIMARY KEY (id),
+    CONSTRAINT fk_tenant_contact__tenant_id FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT chk_tenant_contact_priority_ranking CHECK (priority_ranking >= 0),
+    CONSTRAINT chk_tenant_contact_email_format CHECK (email IS NULL OR btrim(email::text) = ''::text OR email::text ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'::text),
+    CONSTRAINT chk_tenant_contact_url_whatsapp CHECK (whatsapp_url IS NULL OR btrim(whatsapp_url::text) = ''::text OR whatsapp_url::text ~* '^https?://.*'::text),
+    CONSTRAINT chk_tenant_contact_url_chat CHECK (chat_url IS NULL OR btrim(chat_url::text) = ''::text OR chat_url::text ~* '^https?://.*'::text),
+    CONSTRAINT chk_tenant_contact_url_website CHECK (website_url IS NULL OR btrim(website_url::text) = ''::text OR website_url::text ~* '^https?://.*'::text),
+    CONSTRAINT chk_tenant_contact_has_channel CHECK (
+        NULLIF(btrim(COALESCE(email, ''::character varying)::text), ''::text) IS NOT NULL
+        OR NULLIF(btrim(COALESCE(phone, ''::character varying)::text), ''::text) IS NOT NULL
+        OR NULLIF(btrim(COALESCE(toll_free_phone, ''::character varying)::text), ''::text) IS NOT NULL
+        OR NULLIF(btrim(COALESCE(whatsapp_url, ''::character varying)::text), ''::text) IS NOT NULL
+        OR NULLIF(btrim(COALESCE(chat_url, ''::character varying)::text), ''::text) IS NOT NULL
+        OR NULLIF(btrim(COALESCE(website_url, ''::character varying)::text), ''::text) IS NOT NULL
+    )
+);
+
+CREATE INDEX IF NOT EXISTS idx_tenant_contact_tenant_active_public_priority
+    ON public.tenant_contact (tenant_id, is_active, is_public, priority_ranking);
+
+COMMENT ON TABLE public.tenant_contact IS 'Tenant-scoped additional and department contact entries (phone, email, chat/WhatsApp links, hours) shown beneath public contact forms.';
+COMMENT ON COLUMN public.tenant_contact.department_name IS 'Display title for the contact entry (e.g. Customer Support, Tech Support, General Inquiry).';
+COMMENT ON COLUMN public.tenant_contact.contact_type IS 'Category such as GENERAL, SUPPORT, TECHNICAL, SALES, BILLING, EMERGENCY, or DEPARTMENT.';
+COMMENT ON COLUMN public.tenant_contact.is_public IS 'When true and is_active is true, shown on the public Additional Contacts section.';
+COMMENT ON COLUMN public.tenant_contact.priority_ranking IS 'Ascending sort order (lower appears first).';
+
+DROP TRIGGER IF EXISTS trg_tenant_contact_updated_at ON public.tenant_contact;
+CREATE TRIGGER trg_tenant_contact_updated_at
+    BEFORE UPDATE ON public.tenant_contact
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+SELECT pg_catalog.setval(
+    'public.tenant_contact_id_seq',
+    GREATEST(COALESCE((SELECT MAX(id) FROM public.tenant_contact), 1), 1),
+    true
+);
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

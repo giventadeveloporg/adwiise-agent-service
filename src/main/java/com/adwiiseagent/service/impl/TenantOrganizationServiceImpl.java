@@ -1,8 +1,10 @@
 package com.adwiiseagent.service.impl;
 
+import com.adwiiseagent.domain.SatelliteDomain;
 import com.adwiiseagent.domain.TenantOrganization;
 import com.adwiiseagent.domain.TenantSettings;
 import com.adwiiseagent.errors.BadRequestAlertException;
+import com.adwiiseagent.repository.SatelliteDomainRepository;
 import com.adwiiseagent.repository.TenantOnboardingRequestRepository;
 import com.adwiiseagent.repository.TenantOrganizationRepository;
 import com.adwiiseagent.repository.TenantSettingsRepository;
@@ -11,16 +13,20 @@ import com.adwiiseagent.service.TenantOrganizationService;
 import com.adwiiseagent.service.dto.OrganizationWebsiteDTO;
 import com.adwiiseagent.service.dto.OrganizationWebsitesDTO;
 import com.adwiiseagent.service.dto.TenantOrganizationDTO;
+import com.adwiiseagent.service.dto.TenantWebsiteSummaryDTO;
 import com.adwiiseagent.service.mapper.TenantOrganizationMapper;
 import com.adwiiseagent.service.validation.TenantOrganizationProfileValidator;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 import org.slf4j.Logger;
@@ -50,6 +56,8 @@ public class TenantOrganizationServiceImpl implements TenantOrganizationService 
 
     private final SatelliteDomainService satelliteDomainService;
 
+    private final SatelliteDomainRepository satelliteDomainRepository;
+
     private final TenantOnboardingRequestRepository tenantOnboardingRequestRepository;
 
     @PersistenceContext
@@ -61,6 +69,7 @@ public class TenantOrganizationServiceImpl implements TenantOrganizationService 
         TenantOrganizationMapper tenantOrganizationMapper,
         TenantOrganizationProfileValidator tenantOrganizationProfileValidator,
         SatelliteDomainService satelliteDomainService,
+        SatelliteDomainRepository satelliteDomainRepository,
         TenantOnboardingRequestRepository tenantOnboardingRequestRepository
     ) {
         this.tenantOrganizationRepository = tenantOrganizationRepository;
@@ -68,6 +77,7 @@ public class TenantOrganizationServiceImpl implements TenantOrganizationService 
         this.tenantOrganizationMapper = tenantOrganizationMapper;
         this.tenantOrganizationProfileValidator = tenantOrganizationProfileValidator;
         this.satelliteDomainService = satelliteDomainService;
+        this.satelliteDomainRepository = satelliteDomainRepository;
         this.tenantOnboardingRequestRepository = tenantOnboardingRequestRepository;
     }
 
@@ -222,6 +232,14 @@ public class TenantOrganizationServiceImpl implements TenantOrganizationService 
         Pageable pageable
     ) {
         String trimmed = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        if (trimmed.startsWith("https://")) {
+            trimmed = trimmed.substring("https://".length());
+        } else if (trimmed.startsWith("http://")) {
+            trimmed = trimmed.substring("http://".length());
+        }
+        while (trimmed.endsWith("/")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
         String escaped = trimmed.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
         String pattern = "%" + escaped + "%";
         String prefix = escaped + "%";
@@ -266,15 +284,45 @@ public class TenantOrganizationServiceImpl implements TenantOrganizationService 
     private void decorate(List<TenantOrganizationDTO> dtos) {
         List<Long> ids = dtos.stream().map(TenantOrganizationDTO::getId).filter(id -> id != null).toList();
         Map<Long, List<String>> tenantIds = new HashMap<>();
+        Set<String> allTenantIds = new LinkedHashSet<>();
         if (!ids.isEmpty()) {
             for (Object[] row : tenantSettingsRepository.findTenantIdsByOrganizationIds(ids)) {
                 Long organizationId = (Long) row[0];
                 String tenantId = (String) row[1];
                 tenantIds.computeIfAbsent(organizationId, key -> new ArrayList<>()).add(tenantId);
+                if (tenantId != null && !tenantId.isEmpty()) {
+                    allTenantIds.add(tenantId);
+                }
+            }
+        }
+        Map<String, List<TenantWebsiteSummaryDTO>> sitesByTenantId = new HashMap<>();
+        if (!allTenantIds.isEmpty()) {
+            List<SatelliteDomain> satellites = new ArrayList<>(satelliteDomainRepository.findAllByTenantIdIn(allTenantIds));
+            satellites.sort(
+                Comparator
+                    .comparing((SatelliteDomain sd) -> !Boolean.TRUE.equals(sd.getEnabled()))
+                    .thenComparing(SatelliteDomain::getHostname, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                    .thenComparing(SatelliteDomain::getId, Comparator.nullsLast(Long::compareTo))
+            );
+            for (SatelliteDomain sd : satellites) {
+                String tid = sd.getTenantId();
+                if (tid == null || tid.isEmpty()) continue;
+                sitesByTenantId
+                    .computeIfAbsent(tid, key -> new ArrayList<>())
+                    .add(new TenantWebsiteSummaryDTO(tid, sd.getHostname(), sd.getDomain(), sd.getDisplayName(), sd.getEnabled()));
             }
         }
         for (TenantOrganizationDTO dto : dtos) {
-            dto.setWebsiteTenantIds(tenantIds.getOrDefault(dto.getId(), List.of()));
+            List<String> orgTenantIds = tenantIds.getOrDefault(dto.getId(), List.of());
+            dto.setWebsiteTenantIds(orgTenantIds);
+            List<TenantWebsiteSummaryDTO> orgSites = new ArrayList<>();
+            for (String tid : orgTenantIds) {
+                List<TenantWebsiteSummaryDTO> matched = sitesByTenantId.get(tid);
+                if (matched != null) {
+                    orgSites.addAll(matched);
+                }
+            }
+            dto.setWebsiteSites(orgSites);
         }
     }
 

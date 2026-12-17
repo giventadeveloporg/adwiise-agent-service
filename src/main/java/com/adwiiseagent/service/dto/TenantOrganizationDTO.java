@@ -24,6 +24,9 @@ public class TenantOrganizationDTO implements Serializable {
     /** Website tenant ids stored on tenant_settings for this organization. */
     private List<String> websiteTenantIds = new ArrayList<>();
 
+    /** Per-tenant website domain summaries derived from satellite_domain. */
+    private List<TenantWebsiteSummaryDTO> websiteSites = new ArrayList<>();
+
     @NotNull
     @Size(max = 255)
     private String organizationName;
@@ -192,6 +195,14 @@ public class TenantOrganizationDTO implements Serializable {
 
     public void setWebsiteTenantIds(List<String> websiteTenantIds) {
         this.websiteTenantIds = websiteTenantIds == null ? new ArrayList<>() : websiteTenantIds;
+    }
+
+    public List<TenantWebsiteSummaryDTO> getWebsiteSites() {
+        return websiteSites;
+    }
+
+    public void setWebsiteSites(List<TenantWebsiteSummaryDTO> websiteSites) {
+        this.websiteSites = websiteSites == null ? new ArrayList<>() : websiteSites;
     }
 
     public String getOrganizationName() {
