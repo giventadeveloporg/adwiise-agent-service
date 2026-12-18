@@ -150,6 +150,8 @@ public class EventDetailsDTO implements Serializable {
 
     private Boolean manualPaymentEnabled;
 
+    private Boolean manualPaymentPhoneRequired;
+
     private UserProfileDTO createdBy;
 
     private EventTypeDetailsDTO eventType;
@@ -570,6 +572,14 @@ public class EventDetailsDTO implements Serializable {
 
     public void setManualPaymentEnabled(Boolean manualPaymentEnabled) {
         this.manualPaymentEnabled = manualPaymentEnabled;
+    }
+
+    public Boolean getManualPaymentPhoneRequired() {
+        return manualPaymentPhoneRequired;
+    }
+
+    public void setManualPaymentPhoneRequired(Boolean manualPaymentPhoneRequired) {
+        this.manualPaymentPhoneRequired = manualPaymentPhoneRequired;
     }
 
     public UserProfileDTO getCreatedBy() {

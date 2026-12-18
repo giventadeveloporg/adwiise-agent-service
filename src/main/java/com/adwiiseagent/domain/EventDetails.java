@@ -226,6 +226,9 @@ public class EventDetails implements Serializable {
     @Column(name = "manual_payment_enabled")
     private Boolean manualPaymentEnabled = false;
 
+    @Column(name = "manual_payment_phone_required", nullable = false)
+    private Boolean manualPaymentPhoneRequired = false;
+
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "parentEvent")
     @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @JsonIgnoreProperties(value = { "parentEvent", "childEvents", "createdBy", "eventType" }, allowSetters = true)
@@ -953,6 +956,19 @@ public class EventDetails implements Serializable {
 
     public EventDetails manualPaymentEnabled(Boolean manualPaymentEnabled) {
         this.setManualPaymentEnabled(manualPaymentEnabled);
+        return this;
+    }
+
+    public Boolean getManualPaymentPhoneRequired() {
+        return this.manualPaymentPhoneRequired;
+    }
+
+    public void setManualPaymentPhoneRequired(Boolean manualPaymentPhoneRequired) {
+        this.manualPaymentPhoneRequired = Boolean.TRUE.equals(manualPaymentPhoneRequired);
+    }
+
+    public EventDetails manualPaymentPhoneRequired(Boolean manualPaymentPhoneRequired) {
+        this.setManualPaymentPhoneRequired(manualPaymentPhoneRequired);
         return this;
     }
 

@@ -144,6 +144,13 @@ public class ManualPaymentRequestServiceImpl implements ManualPaymentRequestServ
             throw new BadRequestAlertException("Event is not active", "manualPaymentRequest", "eventNotActive");
         }
 
+        if (
+            Boolean.TRUE.equals(event.getManualPaymentPhoneRequired()) &&
+            (dto.getRequesterPhone() == null || dto.getRequesterPhone().trim().isEmpty())
+        ) {
+            throw new BadRequestAlertException("Phone number is required for this event", "manualPaymentRequest", "requesterPhoneRequired");
+        }
+
         // Only methods the event accepts are allowed. Keep a copy of the pay-to details the buyer saw
         // (payment_handle, payment_instructions) on the request for the confirmation email and admins.
         if (dto.getPaymentMethodType() != null) {
