@@ -346,6 +346,7 @@ public class TenantSettingsDTO implements Serializable {
     private Integer gasDailyBriefHourLocal;
 
     private Boolean enableRetailModule;
+    private Boolean enableVcard;
 
     @Size(max = 1024)
     private String retailAiEngineBaseUrl;
@@ -1326,6 +1327,14 @@ public class TenantSettingsDTO implements Serializable {
 
     public void setEnableRetailModule(Boolean enableRetailModule) {
         this.enableRetailModule = enableRetailModule;
+    }
+
+    public Boolean getEnableVcard() {
+        return enableVcard;
+    }
+
+    public void setEnableVcard(Boolean enableVcard) {
+        this.enableVcard = enableVcard;
     }
 
     public String getRetailAiEngineBaseUrl() {

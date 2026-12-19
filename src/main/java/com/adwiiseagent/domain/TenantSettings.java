@@ -415,6 +415,10 @@ public class TenantSettings implements Serializable {
     @Column(name = "enable_retail_module", nullable = false)
     private Boolean enableRetailModule = Boolean.FALSE;
 
+    @NotNull
+    @Column(name = "enable_vcard", nullable = false)
+    private Boolean enableVcard = Boolean.FALSE;
+
     @Size(max = 1024)
     @Column(name = "retail_ai_engine_base_url", length = 1024)
     private String retailAiEngineBaseUrl;
@@ -1253,6 +1257,14 @@ public class TenantSettings implements Serializable {
 
     public void setEnableRetailModule(Boolean enableRetailModule) {
         this.enableRetailModule = enableRetailModule;
+    }
+
+    public Boolean getEnableVcard() {
+        return this.enableVcard;
+    }
+
+    public void setEnableVcard(Boolean enableVcard) {
+        this.enableVcard = enableVcard != null ? enableVcard : Boolean.FALSE;
     }
 
     public String getRetailAiEngineBaseUrl() {

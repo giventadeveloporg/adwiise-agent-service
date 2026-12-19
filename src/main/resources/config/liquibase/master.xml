@@ -222,5 +222,7 @@
     <include file="config/liquibase/changelog/20261215230000_tenant_organization_search_trgm.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261217120000_tenant_contact.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261218000000_add_manual_payment_phone_required.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261219000000_tenant_vcard.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261219000100_tenant_settings_enable_vcard.xml" relativeToChangelogFile="false"/>
     <!-- jhipster-needle-liquibase-add-incremental-changelog - JHipster will add incremental liquibase changelogs here -->
 </databaseChangeLog>

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Tenant downloadable vCard (.vcf) contact cards (public.tenant_vcard).
+        Same SQL as adwiise-agent-database-repo SQLS/migrations/20261219000000_tenant_vcard.sql,
+        matching SQLS/Current_Sqls/adwiise_agent_Latest_Schema.sql. Safe to run on a database that already has it.
+    -->
+    <changeSet id="20261219000000-1" author="system" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_settings"/>
+            <not>
+                <tableExists tableName="tenant_vcard"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false"><![CDATA[
+
+CREATE SEQUENCE IF NOT EXISTS public.tenant_vcard_id_seq
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    START WITH 1
+    CACHE 1;
+
+CREATE TABLE IF NOT EXISTS public.tenant_vcard (
+    id bigint DEFAULT nextval('public.tenant_vcard_id_seq'::regclass) NOT NULL,
+    tenant_id character varying(255) NOT NULL,
+    slug character varying(120) DEFAULT 'primary'::character varying NOT NULL,
+    is_primary boolean DEFAULT false NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    enable_qr_code boolean DEFAULT true NOT NULL,
+    include_social_links boolean DEFAULT true NOT NULL,
+    first_name character varying(120),
+    last_name character varying(120),
+    display_name character varying(255),
+    job_title character varying(150),
+    organization_name character varying(255),
+    department character varying(150),
+    work_phone character varying(50),
+    mobile_phone character varying(50),
+    email character varying(255),
+    website_url character varying(1024),
+    address_line_1 character varying(255),
+    address_line_2 character varying(255),
+    city character varying(120),
+    state_province character varying(120),
+    zip_code character varying(32),
+    country character varying(120),
+    photo_url character varying(2048),
+    note character varying(1000),
+    download_filename character varying(160),
+    custom_vcf_url character varying(2048),
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_vcard_pkey PRIMARY KEY (id),
+    CONSTRAINT fk_tenant_vcard__tenant_id FOREIGN KEY (tenant_id) REFERENCES public.tenant_settings(tenant_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT chk_tenant_vcard_slug_format CHECK (btrim(slug::text) <> ''::text AND slug::text ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$'::text),
+    CONSTRAINT chk_tenant_vcard_email_format CHECK (email IS NULL OR btrim(email::text) = ''::text OR email::text ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'::text),
+    CONSTRAINT chk_tenant_vcard_url_website CHECK (website_url IS NULL OR btrim(website_url::text) = ''::text OR website_url::text ~* '^https?://.*'::text),
+    CONSTRAINT chk_tenant_vcard_url_photo CHECK (photo_url IS NULL OR btrim(photo_url::text) = ''::text OR photo_url::text ~* '^https?://.*'::text),
+    CONSTRAINT chk_tenant_vcard_url_custom_vcf CHECK (custom_vcf_url IS NULL OR btrim(custom_vcf_url::text) = ''::text OR custom_vcf_url::text ~* '^https?://.*'::text)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_tenant_vcard_tenant_slug
+    ON public.tenant_vcard (tenant_id, lower(btrim(slug::text)));
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_tenant_vcard_tenant_primary
+    ON public.tenant_vcard (tenant_id)
+    WHERE (is_primary = true);
+
+CREATE INDEX IF NOT EXISTS idx_tenant_vcard_tenant_active
+    ON public.tenant_vcard (tenant_id, is_active, is_primary);
+
+COMMENT ON TABLE public.tenant_vcard IS 'Tenant-scoped downloadable vCard (.vcf) contact cards. Blank contact fields fall back to tenant_organization and tenant_settings at generation time.';
+COMMENT ON COLUMN public.tenant_vcard.slug IS 'URL-safe lowercase identifier unique per tenant (e.g. primary, advisor-name).';
+COMMENT ON COLUMN public.tenant_vcard.is_primary IS 'When true, this card is served as the tenant default Save Contact link (at most one per tenant).';
+COMMENT ON COLUMN public.tenant_vcard.custom_vcf_url IS 'Optional uploaded .vcf file URL in S3 that overrides dynamic vCard generation when non-blank.';
+
+DROP TRIGGER IF EXISTS trg_tenant_vcard_updated_at ON public.tenant_vcard;
+CREATE TRIGGER trg_tenant_vcard_updated_at
+    BEFORE UPDATE ON public.tenant_vcard
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+SELECT pg_catalog.setval(
+    'public.tenant_vcard_id_seq',
+    GREATEST(COALESCE((SELECT MAX(id) FROM public.tenant_vcard), 1), 1),
+    true
+);
+        ]]></sql>
+    </changeSet>
+</databaseChangeLog>

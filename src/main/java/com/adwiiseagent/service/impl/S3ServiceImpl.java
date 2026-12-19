@@ -565,6 +565,15 @@ public class S3ServiceImpl implements S3Service {
     }
 
     @Override
+    public String generateTenantVcardFilePath(String tenantId, Long vcardId, String originalFilename) {
+        String timestamp = String.valueOf(System.currentTimeMillis());
+        String uuid = UUID.randomUUID().toString().substring(0, 8);
+        String profilePrefix = getActiveProfilePrefix();
+        String baseName = sanitizeFilename(getBaseFileName(originalFilename != null ? originalFilename : "contact.vcf"));
+        return String.format("%s/media/tenantId/%s/vcards/%d/%s_%s_%s.vcf", profilePrefix, tenantId, vcardId, baseName, timestamp, uuid);
+    }
+
+    @Override
     public String generateTenantLogoImagePath(String tenantId, String originalFilename) {
         String timestamp = String.valueOf(System.currentTimeMillis());
         String uuid = UUID.randomUUID().toString().substring(0, 8);

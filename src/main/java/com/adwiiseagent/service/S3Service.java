@@ -390,4 +390,10 @@ public interface S3Service {
 
     /** Delete an object by key, ignoring failures (staging cleanup). */
     void deleteObjectKeyQuietly(String key);
+
+    /**
+     * Generate S3 path for a tenant's uploaded custom vCard (.vcf) file.
+     * Path format: {profilePrefix}/media/tenantId/{tenantId}/vcards/{vcardId}/{baseName}_{timestamp}_{uuid}.vcf
+     */
+    String generateTenantVcardFilePath(String tenantId, Long vcardId, String originalFilename);
 }
